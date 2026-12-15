@@ -500,6 +500,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   pauseGame() {
+    if (this.scene.isActive('PauseScene')) return;
     AudioSystem.playClick();
     const levelInfo = LEVEL_DATA[this.levelId] || LEVEL_DATA[1];
     this.scene.pause();

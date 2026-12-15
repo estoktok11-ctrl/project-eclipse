@@ -102,26 +102,46 @@ export class HUD {
       fill: this.theme.textColor
     }).setOrigin(0.5);
 
-    // --- 5. Pause Button UI Icon (Dapat Dipencet Cursor Mouse) ---
-    const pauseBg = scene.add.graphics();
-    pauseBg.fillStyle(this.theme.bg, 0.85);
-    pauseBg.fillRoundedRect(width - 50, 12, 36, 32, 8);
-    pauseBg.lineStyle(1.5, this.theme.primary, 0.9);
-    pauseBg.strokeRoundedRect(width - 50, 12, 36, 32, 8);
+    // --- 5. Pause Button UI Icon (Dipasang langsung di scene dengan scrollFactor(0) & depth 210 agar selalu bisa diklik/sentuh di posisi kamera mana pun) ---
+    const pauseBg = scene.add.graphics().setScrollFactor(0).setDepth(209);
+    pauseBg.fillStyle(this.theme.bg, 0.9);
+    pauseBg.fillRoundedRect(width - 52, 10, 40, 36, 8);
+    pauseBg.lineStyle(1.8, this.theme.primary, 0.95);
+    pauseBg.strokeRoundedRect(width - 52, 10, 40, 36, 8);
+    this.pauseBg = pauseBg;
 
     this.pauseBtn = scene.add.image(width - 32, 28, 'ui_btn_pause')
-      .setDisplaySize(34, 34)
+      .setDisplaySize(32, 32)
+      .setScrollFactor(0)
+      .setDepth(210);
+    const pauseBaseScaleX = this.pauseBtn.scaleX;
+    const pauseBaseScaleY = this.pauseBtn.scaleY;
+
+    this.pauseHitZone = scene.add.zone(width - 32, 28, 48, 44)
+      .setScrollFactor(0)
+      .setDepth(211)
       .setInteractive({ useHandCursor: true });
 
-    this.pauseBtn.on('pointerover', () => {
-      this.pauseBtn.setScale(1.15);
+    this.pauseHitZone.on('pointerover', () => {
+      this.pauseBtn.setScale(pauseBaseScaleX * 1.15, pauseBaseScaleY * 1.15);
       this.pauseBtn.setTint(this.theme.accent);
     });
-    this.pauseBtn.on('pointerout', () => {
-      this.pauseBtn.setScale(1.0);
+    this.pauseHitZone.on('pointerout', () => {
+      this.pauseBtn.setScale(pauseBaseScaleX, pauseBaseScaleY);
       this.pauseBtn.clearTint();
     });
-    this.pauseBtn.on('pointerdown', () => this.scene.pauseGame());
+    this.pauseHitZone.on('pointerdown', (pointer, lx, ly, event) => {
+      if (event && typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
+      }
+      this.pauseBtn.setScale(pauseBaseScaleX * 0.92, pauseBaseScaleY * 0.92);
+      if (this.scene && typeof this.scene.pauseGame === 'function') {
+        this.scene.pauseGame();
+      }
+    });
+    this.pauseHitZone.on('pointerup', () => {
+      this.pauseBtn.setScale(pauseBaseScaleX, pauseBaseScaleY);
+    });
 
     // --- 6. Boss HP Bar ---
     this.bossContainer = scene.add.container(width / 2, 65).setVisible(false);
@@ -271,12 +291,12 @@ export class HUD {
     }).setOrigin(0.5);
     this.invincibilityBadge.add([invBadgeBg, this.invBadgeText]);
 
-    // Gabungkan ke container
+    // Gabungkan ke container (kecuali tombol Pause yang dipasang langsung di scene depth 210)
     this.container.add([
       hpBg, this.hpGhostFill, this.hpFill, this.hpHeart, this.hpText,
       coinBg, this.coinIcon, this.coinText,
       scoreBg, this.scoreText,
-      badgeBg, this.levelBadge, pauseBg, this.pauseBtn,
+      badgeBg, this.levelBadge,
       this.bossContainer, this.skillDock,
       this.abilityContainer, this.invincibilityBadge
     ]);

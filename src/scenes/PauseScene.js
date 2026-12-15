@@ -135,9 +135,17 @@ export class PauseScene extends Phaser.Scene {
       this.exitTo('MenuScene');
     });
 
-    // Support ESC key to resume
-    this.input.keyboard.once('keydown-ESC', () => {
-      this.resumeGame();
+    // Support ESC key to resume (beri jeda 150ms agar ESC pembuka tidak langsung menutup PauseScene)
+    this.time.delayedCall(150, () => {
+      if (this.input && this.input.keyboard) {
+        this.input.keyboard.once('keydown-ESC', () => {
+          if (this.touchEditor) {
+            this.touchEditor.close();
+          } else {
+            this.resumeGame();
+          }
+        });
+      }
     });
   }
 
