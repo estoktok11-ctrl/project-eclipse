@@ -1,11 +1,12 @@
 /**
- * PROJECT ECLIPSE - Virtual Touchscreen & Cursor Controls
- * Menyediakan tombol D-pad (Kiri, Kanan) dan tombol aksi (Jump, Attack) yang dapat
- * dipencet baik menggunakan layar sentuh (touchscreen) maupun kursor mouse (click & hover).
- * Tampilan tombol secara dinamis menyesuaikan tema map masing-masing level (forest, dungeon, sanctuary, volcano, celestial).
+ * ECLIPSE - Virtual Touchscreen & Cursor Controls + Interactive Touch Layout Editor
+ * Menyediakan tombol D-pad (Kiri, Kanan), aksi (Jump, Attack), 4 Skill Sihir, dan Kemampuan Karakter
+ * yang posisinya, ukurannya, serta transparansinya dapat dikustomisasi (drag & drop) oleh pemain.
  */
 import Phaser from '../lib/phaser.js';
 import { THEME_PALETTES } from '../config/constants.js';
+import { StorageSystem } from '../systems/StorageSystem.js';
+import { AudioSystem } from '../systems/AudioSystem.js';
 
 export class TouchControls {
   constructor(scene, themeKey = 'forest') {
@@ -33,6 +34,7 @@ export class TouchControls {
     this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 1024;
 
     this.createControls();
+    this.applySavedLayout();
 
     // Aktifkan multi-touch (mendukung hingga 4 jari bersamaan)
     if (this.scene.input) {
@@ -40,65 +42,63 @@ export class TouchControls {
     }
   }
 
+  static getDefaultPositions(width, height) {
+    return {
+      left: { x: 65, y: height - 60, size: 58, texture: 'ui_touch_left', label: 'KIRI' },
+      right: { x: 145, y: height - 60, size: 58, texture: 'ui_touch_right', label: 'KANAN' },
+      attack: { x: width - 135, y: height - 55, size: 62, texture: 'ui_touch_attack', label: 'SERANG' },
+      jump: { x: width - 60, y: height - 85, size: 64, texture: 'ui_touch_jump', label: 'LOMPAT' },
+      skill1: { x: width - 205, y: height - 55, size: 46, texture: 'ui_skill_fireball', label: 'BOLA API' },
+      skill2: { x: width - 185, y: height - 120, size: 46, texture: 'ui_skill_ice_spear', label: 'TOMBAK ES' },
+      skill3: { x: width - 125, y: height - 135, size: 46, texture: 'ui_skill_thunder', label: 'PETIR' },
+      skill4: { x: width - 60, y: height - 155, size: 48, texture: 'ui_skill_eclipse', label: 'GERHANA' },
+      ability: { x: 65, y: height - 135, size: 50, texture: 'ui_ability_arcane_overload', label: 'KEMAMPUAN' }
+    };
+  }
+
   createControls() {
     const { width, height } = this.scene.scale;
+    const defs = TouchControls.getDefaultPositions(width, height);
 
-    // --- Sisi Kiri: D-Pad Kiri & Kanan ---
-    const dpadY = height - 60;
-    const leftX = 65;
-    const rightX = 145;
-
-    this.btnLeft = this.createButton(leftX, dpadY, 'ui_touch_left', 58, this.theme.border, (down) => {
+    this.btnLeft = this.createButton(defs.left.x, defs.left.y, defs.left.texture, defs.left.size, this.theme.border, (down) => {
       this.state.left = down;
     });
 
-    this.btnRight = this.createButton(rightX, dpadY, 'ui_touch_right', 58, this.theme.border, (down) => {
+    this.btnRight = this.createButton(defs.right.x, defs.right.y, defs.right.texture, defs.right.size, this.theme.border, (down) => {
       this.state.right = down;
     });
 
-    // --- Sisi Kanan: Attack & Jump ---
-    const attackX = width - 135;
-    const attackY = height - 55;
-    const jumpX = width - 60;
-    const jumpY = height - 85;
-
-    this.btnAttack = this.createButton(attackX, attackY, 'ui_touch_attack', 62, this.theme.accent, (down) => {
+    this.btnAttack = this.createButton(defs.attack.x, defs.attack.y, defs.attack.texture, defs.attack.size, this.theme.accent, (down) => {
       if (down && !this.state.attack) {
         this.state.attackJustPressed = true;
       }
       this.state.attack = down;
     });
 
-    this.btnJump = this.createButton(jumpX, jumpY, 'ui_touch_jump', 64, this.theme.primary, (down) => {
+    this.btnJump = this.createButton(defs.jump.x, defs.jump.y, defs.jump.texture, defs.jump.size, this.theme.primary, (down) => {
       if (down && !this.state.jump) {
         this.state.jumpJustPressed = true;
       }
       this.state.jump = down;
     });
 
-    // --- 4 Tombol Skill Sihir (Tata letak ergonomis melengkung di sisi kanan) ---
-    // Q: Bola Api
-    this.btnSkill1 = this.createSkillButton(width - 205, height - 55, 'ui_skill_fireball', 46, 'fireball', () => {
+    this.btnSkill1 = this.createSkillButton(defs.skill1.x, defs.skill1.y, defs.skill1.texture, defs.skill1.size, 'fireball', () => {
       this.state.skill1JustPressed = true;
     });
 
-    // E: Tombak Es
-    this.btnSkill2 = this.createSkillButton(width - 185, height - 120, 'ui_skill_ice_spear', 46, 'ice_spear', () => {
+    this.btnSkill2 = this.createSkillButton(defs.skill2.x, defs.skill2.y, defs.skill2.texture, defs.skill2.size, 'ice_spear', () => {
       this.state.skill2JustPressed = true;
     });
 
-    // R: Sambaran Petir
-    this.btnSkill3 = this.createSkillButton(width - 125, height - 135, 'ui_skill_thunder', 46, 'thunder_strike', () => {
+    this.btnSkill3 = this.createSkillButton(defs.skill3.x, defs.skill3.y, defs.skill3.texture, defs.skill3.size, 'thunder_strike', () => {
       this.state.skill3JustPressed = true;
     });
 
-    // F: Ledakan Gerhana (Ultimate)
-    this.btnSkill4 = this.createSkillButton(width - 60, height - 155, 'ui_skill_eclipse', 48, 'eclipse_burst', () => {
+    this.btnSkill4 = this.createSkillButton(defs.skill4.x, defs.skill4.y, defs.skill4.texture, defs.skill4.size, 'eclipse_burst', () => {
       this.state.skill4JustPressed = true;
     });
 
-    // --- Tombol Kemampuan Khusus Karakter (Mobile Multitouch - Hanya Tampil untuk Kemampuan Manual) ---
-    this.btnAbility = this.createSkillButton(65, height - 135, 'ui_ability_arcane_overload', 50, 'character_ability', () => {
+    this.btnAbility = this.createSkillButton(defs.ability.x, defs.ability.y, defs.ability.texture, defs.ability.size, 'character_ability', () => {
       this.state.abilityJustPressed = true;
     });
     this.btnAbility.setVisible(false);
@@ -107,18 +107,63 @@ export class TouchControls {
 
     this.skillButtons = [this.btnSkill1, this.btnSkill2, this.btnSkill3, this.btnSkill4];
 
+    this.buttonMap = {
+      left: this.btnLeft,
+      right: this.btnRight,
+      attack: this.btnAttack,
+      jump: this.btnJump,
+      skill1: this.btnSkill1,
+      skill2: this.btnSkill2,
+      skill3: this.btnSkill3,
+      skill4: this.btnSkill4,
+      ability: this.btnAbility
+    };
+
     this.container.add([
       this.btnLeft, this.btnRight, this.btnAttack, this.btnJump,
       this.btnSkill1, this.btnSkill2, this.btnSkill3, this.btnSkill4,
       this.btnAbility
     ]);
 
-    // Visibilitas default: selalu terlihat jelas di HP (0.95) maupun Desktop (0.85) untuk klik kursor mouse
     this.container.setAlpha(this.isTouchDevice ? 0.95 : 0.85);
+  }
+
+  applySavedLayout() {
+    if (!this.buttonMap) return;
+    const { width, height } = this.scene.scale;
+    const defs = TouchControls.getDefaultPositions(width, height);
+    const saved = (StorageSystem && typeof StorageSystem.getTouchLayout === 'function')
+      ? StorageSystem.getTouchLayout()
+      : { opacity: this.isTouchDevice ? 0.95 : 0.85, buttons: {} };
+
+    const opacity = typeof saved.opacity === 'number' ? saved.opacity : (this.isTouchDevice ? 0.95 : 0.85);
+    this.container.setAlpha(opacity);
+
+    for (const id of Object.keys(this.buttonMap)) {
+      const btn = this.buttonMap[id];
+      const def = defs[id];
+      if (!btn || !def) continue;
+
+      const custom = saved.buttons && saved.buttons[id] ? saved.buttons[id] : null;
+      const targetX = custom ? Phaser.Math.Clamp(custom.x, 28, width - 28) : def.x;
+      const targetY = custom ? Phaser.Math.Clamp(custom.y, 64, height - 28) : def.y;
+      const targetScale = custom && typeof custom.scale === 'number' ? custom.scale : 1.0;
+
+      btn.setPosition(targetX, targetY);
+      btn.baseScale = targetScale;
+      if (btn.isImageButton && btn.baseSize) {
+        btn.setDisplaySize(btn.baseSize * targetScale, btn.baseSize * targetScale);
+        btn.baseScaleX = btn.scaleX;
+        btn.baseScaleY = btn.scaleY;
+      } else {
+        btn.setScale(targetScale);
+      }
+    }
   }
 
   createSkillButton(x, y, textureKey, size, skillId, onTrigger) {
     const btn = this.scene.add.container(x, y);
+    btn.baseScale = 1.0;
 
     const img = this.scene.add.image(0, 0, textureKey)
       .setDisplaySize(size, size)
@@ -128,9 +173,7 @@ export class TouchControls {
         hitAreaCallback: Phaser.Geom.Circle.Contains
       });
 
-    // Overlay gelap saat cooldown
     const cdOverlay = this.scene.add.graphics();
-    // Teks sisa detik cooldown
     const cdText = this.scene.add.text(0, 0, '', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '11px',
@@ -141,20 +184,20 @@ export class TouchControls {
     }).setOrigin(0.5).setVisible(false);
 
     img.on('pointerover', () => {
-      btn.setScale(1.1);
+      btn.setScale((btn.baseScale || 1.0) * 1.1);
     });
 
     img.on('pointerout', () => {
-      btn.setScale(1.0);
+      btn.setScale(btn.baseScale || 1.0);
     });
 
     img.on('pointerdown', () => {
-      btn.setScale(0.92);
+      btn.setScale((btn.baseScale || 1.0) * 0.92);
       onTrigger();
     });
 
     img.on('pointerup', () => {
-      btn.setScale(1.0);
+      btn.setScale(btn.baseScale || 1.0);
     });
 
     btn.add([img, cdOverlay, cdText]);
@@ -178,7 +221,6 @@ export class TouchControls {
       btn.cdOverlay.clear();
 
       if (pct > 0) {
-        // Efek dimming dan pie overlay saat cooldown
         btn.img.setAlpha(0.45);
         btn.cdOverlay.fillStyle(0x0f172a, 0.75);
         btn.cdOverlay.fillCircle(0, 0, btn.size / 2);
@@ -186,18 +228,12 @@ export class TouchControls {
         btn.cdText.setVisible(true);
         btn.cdText.setText(remainingSec > 1 ? Math.ceil(remainingSec) + 's' : remainingSec.toFixed(1) + 's');
       } else {
-        // Skill Siap Pakai
         btn.img.setAlpha(1.0);
         btn.cdText.setVisible(false);
       }
     }
   }
 
-  /**
-   * Konfigurasi tombol sentuh kemampuan khusus sesuai karakter aktif:
-   * - Shadow Knight (otomatis): tombol disembunyikan (tidak perlu tombol manual).
-   * - Arcane Mage / Inferno Blade / Celestial Reaper (manual): tombol ditampilkan dengan ikon unik.
-   */
   configureCharacterAbility(abilitySystem) {
     if (!this.btnAbility || !abilitySystem) return;
     if (abilitySystem.isAutomatic()) {
@@ -255,71 +291,70 @@ export class TouchControls {
       .setTint(tintColor)
       .setInteractive({
         useHandCursor: true,
-        // Area klik diperluas 25% agar mudah dipencet kursor atau jempol
         hitArea: new Phaser.Geom.Circle(size / 2, size / 2, (size / 2) * 1.25),
         hitAreaCallback: Phaser.Geom.Circle.Contains
       });
 
-    // Efek Hover Kursor Mouse (Pointer Over)
+    btn.isImageButton = true;
+    btn.baseSize = size;
+    btn.baseScale = 1.0;
+    btn.baseScaleX = btn.scaleX;
+    btn.baseScaleY = btn.scaleY;
+
     btn.on('pointerover', () => {
-      btn.setScale(1.1);
+      btn.setScale((btn.baseScaleX || 1) * 1.1, (btn.baseScaleY || 1) * 1.1);
       btn.setAlpha(1.0);
     });
 
-    // Efek Kursor Keluar (Pointer Out)
     btn.on('pointerout', () => {
-      btn.setScale(1.0);
-      btn.setAlpha(this.isTouchDevice ? 0.95 : 0.85);
+      btn.setScale(btn.baseScaleX || 1, btn.baseScaleY || 1);
+      btn.setAlpha(1.0);
       callback(false);
     });
 
-    // Tekan Tombol (Pointer Down)
     btn.on('pointerdown', () => {
-      btn.setScale(0.92);
+      btn.setScale((btn.baseScaleX || 1) * 0.92, (btn.baseScaleY || 1) * 0.92);
       btn.setAlpha(1.0);
       callback(true);
     });
 
-    // Lepas Tombol (Pointer Up)
     btn.on('pointerup', () => {
-      btn.setScale(1.0);
-      btn.setAlpha(this.isTouchDevice ? 0.95 : 0.85);
+      btn.setScale(btn.baseScaleX || 1, btn.baseScaleY || 1);
+      btn.setAlpha(1.0);
       callback(false);
     });
 
     return btn;
   }
 
-  /**
-   * Cek apakah koordinat klik berada di area tombol kontrol sentuh/kursor
-   * Digunakan oleh InputManager agar klik pada tombol tidak bertabrakan dengan klik serang bebas di layar
-   */
   isPointerOnControl(px, py) {
     const buttons = [this.btnLeft, this.btnRight, this.btnAttack, this.btnJump];
     for (const b of buttons) {
       if (b && b.active) {
+        const radius = 48 * (b.baseScale || 1.0);
         const dist = Phaser.Math.Distance.Between(px, py, b.x, b.y);
-        if (dist <= 48) return true;
+        if (dist <= radius) return true;
       }
     }
     if (this.skillButtons) {
       for (const sb of this.skillButtons) {
         if (sb && sb.active) {
+          const radius = 36 * (sb.baseScale || 1.0);
           const dist = Phaser.Math.Distance.Between(px, py, sb.x, sb.y);
-          if (dist <= 36) return true;
+          if (dist <= radius) return true;
         }
       }
     }
     if (this.btnAbility && this.btnAbility.active && this.btnAbility.visible) {
+      const radius = 38 * (this.btnAbility.baseScale || 1.0);
       const dist = Phaser.Math.Distance.Between(px, py, this.btnAbility.x, this.btnAbility.y);
-      if (dist <= 38) return true;
+      if (dist <= radius) return true;
     }
     return false;
   }
 
   getState() {
     const current = { ...this.state };
-    // Reset justPressed flag setelah dibaca pada frame ini
     this.state.jumpJustPressed = false;
     this.state.attackJustPressed = false;
     this.state.skill1JustPressed = false;
@@ -332,5 +367,267 @@ export class TouchControls {
 
   setVisible(visible) {
     this.container.setVisible(visible);
+  }
+}
+
+/**
+ * Editor Visual Tata Letak Tombol Layar Sentuh (Drag & Drop, Ukuran, Transparansi)
+ * Dapat dibuka dari SettingsScene maupun langsung dari PauseScene saat bermain.
+ */
+export class TouchLayoutEditor {
+  constructor(scene, onSaved = null, onClosed = null) {
+    this.scene = scene;
+    this.onSaved = onSaved;
+    this.onClosed = onClosed;
+
+    const { width, height } = scene.scale;
+    this.width = width;
+    this.height = height;
+    this.defs = TouchControls.getDefaultPositions(width, height);
+
+    const saved = StorageSystem.getTouchLayout();
+    this.opacity = typeof saved.opacity === 'number' ? saved.opacity : 0.9;
+    this.draft = {};
+    for (const id of Object.keys(this.defs)) {
+      const custom = saved.buttons && saved.buttons[id] ? saved.buttons[id] : null;
+      this.draft[id] = {
+        x: custom ? Phaser.Math.Clamp(custom.x, 30, width - 30) : this.defs[id].x,
+        y: custom ? Phaser.Math.Clamp(custom.y, 68, height - 30) : this.defs[id].y,
+        scale: custom && typeof custom.scale === 'number' ? custom.scale : 1.0
+      };
+    }
+
+    this.selectedId = 'jump';
+    this.items = {};
+    this.root = scene.add.container(0, 0).setScrollFactor(0).setDepth(500);
+
+    this.buildUI();
+  }
+
+  buildUI() {
+    const { width, height } = this;
+
+    // Latar belakang gelap semi-transparan dengan grid tipis
+    const backdrop = this.scene.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.84)
+      .setInteractive();
+    this.root.add(backdrop);
+
+    const grid = this.scene.add.graphics();
+    grid.lineStyle(1, 0x38bdf8, 0.08);
+    for (let gx = 40; gx < width; gx += 40) {
+      grid.lineBetween(gx, 60, gx, height);
+    }
+    for (let gy = 60; gy < height; gy += 40) {
+      grid.lineBetween(0, gy, width, gy);
+    }
+    this.root.add(grid);
+
+    // Toolbar Atas
+    const barBg = this.scene.add.graphics();
+    barBg.fillStyle(0x0f172a, 0.97);
+    barBg.fillRect(0, 0, width, 56);
+    barBg.lineStyle(2, 0x38bdf8, 0.85);
+    barBg.lineBetween(0, 56, width, 56);
+    this.root.add(barBg);
+
+    this.selectedLabel = this.scene.add.text(14, 18, '', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '12px',
+      fontWeight: 'bold',
+      fill: '#fde047'
+    }).setOrigin(0, 0.5);
+
+    const tipText = this.scene.add.text(14, 38, 'Seret tombol di layar untuk pindah posisi', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '10px',
+      fill: '#94a3b8'
+    }).setOrigin(0, 0.5);
+    this.root.add([this.selectedLabel, tipText]);
+
+    // Kontrol Ukuran Tombol Terpilih
+    const sizeX = Math.max(255, width * 0.36);
+    const sizeTitle = this.scene.add.text(sizeX, 14, 'UKURAN', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '9px',
+      fontWeight: 'bold',
+      fill: '#94a3b8'
+    }).setOrigin(0.5);
+    this.sizeValText = this.scene.add.text(sizeX, 36, '100%', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '12px',
+      fontWeight: 'bold',
+      fill: '#38bdf8'
+    }).setOrigin(0.5);
+    const sizeMinus = this.makeToolBtn(sizeX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustSelectedScale(-0.1));
+    const sizePlus = this.makeToolBtn(sizeX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustSelectedScale(0.1));
+    this.root.add([sizeTitle, this.sizeValText, sizeMinus, sizePlus]);
+
+    // Kontrol Transparansi
+    const opX = Math.max(395, width * 0.54);
+    const opTitle = this.scene.add.text(opX, 14, 'TRANSPARANSI', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '9px',
+      fontWeight: 'bold',
+      fill: '#94a3b8'
+    }).setOrigin(0.5);
+    this.opValText = this.scene.add.text(opX, 36, `${Math.round(this.opacity * 100)}%`, {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '12px',
+      fontWeight: 'bold',
+      fill: '#38bdf8'
+    }).setOrigin(0.5);
+    const opMinus = this.makeToolBtn(opX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustOpacity(-0.1));
+    const opPlus = this.makeToolBtn(opX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustOpacity(0.1));
+    this.root.add([opTitle, this.opValText, opMinus, opPlus]);
+
+    // Tombol Aksi (RESET, BATAL, SIMPAN)
+    const btnSave = this.makeToolBtn(width - 48, 28, 76, 30, 'SIMPAN', 0x16a34a, () => this.saveAndClose());
+    const btnCancel = this.makeToolBtn(width - 130, 28, 72, 30, 'BATAL', 0x475569, () => this.close());
+    const btnReset = this.makeToolBtn(width - 210, 28, 72, 30, 'RESET', 0xb45309, () => this.resetAll());
+    this.root.add([btnReset, btnCancel, btnSave]);
+
+    // Buat semua tombol yang bisa diseret
+    for (const id of Object.keys(this.defs)) {
+      const def = this.defs[id];
+      const pos = this.draft[id];
+
+      const holder = this.scene.add.container(pos.x, pos.y);
+      const ring = this.scene.add.graphics();
+      const img = this.scene.add.image(0, 0, def.texture).setDisplaySize(def.size, def.size);
+      const badge = this.scene.add.text(0, def.size / 2 + 10, def.label, {
+        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+        fontSize: '9px',
+        fontWeight: 'bold',
+        fill: '#ffffff',
+        backgroundColor: '#0f172a',
+        padding: { left: 3, right: 3, top: 1, bottom: 1 }
+      }).setOrigin(0.5);
+
+      holder.add([ring, img, badge]);
+      const hitSize = Math.max(54, def.size + 14);
+      holder.setSize(hitSize, hitSize);
+      holder.setInteractive({ useHandCursor: true, draggable: true });
+      this.scene.input.setDraggable(holder);
+
+      holder.on('pointerdown', () => {
+        this.selectButton(id);
+      });
+
+      holder.on('drag', (pointer, dragX, dragY) => {
+        const clampedX = Math.round(Phaser.Math.Clamp(dragX, 28, width - 28));
+        const clampedY = Math.round(Phaser.Math.Clamp(dragY, 72, height - 28));
+        holder.setPosition(clampedX, clampedY);
+        this.draft[id].x = clampedX;
+        this.draft[id].y = clampedY;
+      });
+
+      this.items[id] = { holder, ring, img, badge, def };
+      this.root.add(holder);
+    }
+
+    this.refreshVisuals();
+  }
+
+  makeToolBtn(x, y, w, h, label, color, onClick) {
+    const c = this.scene.add.container(x, y);
+    const bg = this.scene.add.graphics();
+    bg.fillStyle(color, 1);
+    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    bg.lineStyle(1.5, 0x94a3b8, 0.8);
+    bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
+    const txt = this.scene.add.text(0, 0, label, {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '11px',
+      fontWeight: 'bold',
+      fill: '#ffffff'
+    }).setOrigin(0.5);
+    c.add([bg, txt]);
+    c.setSize(w, h);
+    c.setInteractive({ useHandCursor: true });
+    c.on('pointerover', () => c.setScale(1.06));
+    c.on('pointerout', () => c.setScale(1.0));
+    c.on('pointerdown', () => {
+      AudioSystem.playClick();
+      onClick();
+    });
+    return c;
+  }
+
+  selectButton(id) {
+    this.selectedId = id;
+    this.refreshVisuals();
+  }
+
+  adjustSelectedScale(delta) {
+    const entry = this.draft[this.selectedId];
+    if (!entry) return;
+    entry.scale = Math.max(0.6, Math.min(1.6, Math.round((entry.scale + delta) * 10) / 10));
+    this.refreshVisuals();
+  }
+
+  adjustOpacity(delta) {
+    this.opacity = Math.max(0.3, Math.min(1.0, Math.round((this.opacity + delta) * 10) / 10));
+    this.refreshVisuals();
+  }
+
+  resetAll() {
+    this.opacity = 0.9;
+    for (const id of Object.keys(this.defs)) {
+      this.draft[id] = {
+        x: this.defs[id].x,
+        y: this.defs[id].y,
+        scale: 1.0
+      };
+    }
+    this.refreshVisuals();
+  }
+
+  refreshVisuals() {
+    const selDef = this.defs[this.selectedId];
+    const selDraft = this.draft[this.selectedId];
+    if (selDef && selDraft) {
+      this.selectedLabel.setText(`Dipilih: ${selDef.label}`);
+      this.sizeValText.setText(`${Math.round(selDraft.scale * 100)}%`);
+    }
+    this.opValText.setText(`${Math.round(this.opacity * 100)}%`);
+
+    for (const id of Object.keys(this.items)) {
+      const { holder, ring, img, def } = this.items[id];
+      const d = this.draft[id];
+      const isSelected = id === this.selectedId;
+
+      holder.setPosition(d.x, d.y);
+      holder.setScale(d.scale);
+      img.setAlpha(this.opacity);
+
+      ring.clear();
+      ring.lineStyle(isSelected ? 3 : 1.5, isSelected ? 0xfacc15 : 0x38bdf8, isSelected ? 1 : 0.45);
+      ring.strokeCircle(0, 0, def.size / 2 + 5);
+    }
+  }
+
+  saveAndClose() {
+    StorageSystem.saveTouchLayout({
+      opacity: this.opacity,
+      buttons: this.draft
+    });
+    if (typeof this.onSaved === 'function') {
+      this.onSaved();
+    }
+    this.destroy();
+  }
+
+  close() {
+    this.destroy();
+  }
+
+  destroy() {
+    if (this.root) {
+      this.root.destroy(true);
+      this.root = null;
+    }
+    if (typeof this.onClosed === 'function') {
+      this.onClosed();
+    }
   }
 }

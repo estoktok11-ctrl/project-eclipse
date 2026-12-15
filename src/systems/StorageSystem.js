@@ -33,6 +33,18 @@ const VALID_KEY_NAMES = new Set([
   'UP', 'DOWN', 'LEFT', 'RIGHT'
 ]);
 
+const TOUCH_BUTTON_IDS = [
+  'left', 'right', 'attack', 'jump',
+  'skill1', 'skill2', 'skill3', 'skill4', 'ability'
+];
+
+function createDefaultTouchLayout() {
+  return {
+    opacity: 0.9,
+    buttons: {}
+  };
+}
+
 class StorageManager {
   constructor() {
     this.key = GAME_CONFIG.STORAGE_KEY;
@@ -80,7 +92,8 @@ class StorageManager {
         touchControlsAlways: false,
         invincibilityMode: false,
         abilityKey: DEFAULT_KEYBINDS.ability,
-        keybinds: { ...DEFAULT_KEYBINDS }
+        keybinds: { ...DEFAULT_KEYBINDS },
+        touchLayout: createDefaultTouchLayout()
       }
     };
   }
@@ -179,6 +192,32 @@ class StorageManager {
       }
     }
 
+    // Validasi custom touchLayout (posisi & skala tombol layar sentuh)
+    const touchLayout = createDefaultTouchLayout();
+    if (rawSettings.touchLayout && typeof rawSettings.touchLayout === 'object') {
+      const rawOpacity = Number(rawSettings.touchLayout.opacity);
+      if (Number.isFinite(rawOpacity)) {
+        touchLayout.opacity = Math.max(0.3, Math.min(1.0, rawOpacity));
+      }
+      if (rawSettings.touchLayout.buttons && typeof rawSettings.touchLayout.buttons === 'object') {
+        for (const id of TOUCH_BUTTON_IDS) {
+          const entry = rawSettings.touchLayout.buttons[id];
+          if (entry && typeof entry === 'object') {
+            const bx = Number(entry.x);
+            const by = Number(entry.y);
+            const bScale = Number(entry.scale);
+            if (Number.isFinite(bx) && Number.isFinite(by)) {
+              touchLayout.buttons[id] = {
+                x: Math.round(bx),
+                y: Math.round(by),
+                scale: Number.isFinite(bScale) ? Math.max(0.6, Math.min(1.6, Math.round(bScale * 100) / 100)) : 1.0
+              };
+            }
+          }
+        }
+      }
+    }
+
     const abilityKey = keybinds.ability;
     const settings = {
       bgmVolume: (Number.isFinite(bgmVol) && bgmVol >= 0 && bgmVol <= 1) ? bgmVol : defaults.settings.bgmVolume,
@@ -187,7 +226,8 @@ class StorageManager {
       touchControlsAlways: !!rawSettings.touchControlsAlways,
       invincibilityMode: !!rawSettings.invincibilityMode,
       abilityKey,
-      keybinds
+      keybinds,
+      touchLayout
     };
 
     return {
@@ -542,6 +582,68 @@ class StorageManager {
     const current = this.getAbilityKey();
     const nextIdx = (allowed.indexOf(current) + 1) % allowed.length;
     return this.setAbilityKey(allowed[nextIdx]);
+  }
+
+  /* ================= CUSTOM TOUCH LAYOUT SETTINGS ================= */
+
+  getTouchLayout() {
+    if (!this.cache.settings) {
+      this.cache.settings = this.createDefaultData().settings;
+    }
+    if (!this.cache.settings.touchLayout) {
+      this.cache.settings.touchLayout = createDefaultTouchLayout();
+    }
+    const raw = this.cache.settings.touchLayout;
+    const buttonsCopy = {};
+    if (raw.buttons && typeof raw.buttons === 'object') {
+      for (const id of TOUCH_BUTTON_IDS) {
+        if (raw.buttons[id]) {
+          buttonsCopy[id] = { ...raw.buttons[id] };
+        }
+      }
+    }
+    return {
+      opacity: typeof raw.opacity === 'number' ? raw.opacity : 0.9,
+      buttons: buttonsCopy
+    };
+  }
+
+  saveTouchLayout(layout) {
+    if (!this.cache.settings) {
+      this.cache.settings = this.createDefaultData().settings;
+    }
+    const clean = createDefaultTouchLayout();
+    if (layout && typeof layout === 'object') {
+      const op = Number(layout.opacity);
+      if (Number.isFinite(op)) {
+        clean.opacity = Math.max(0.3, Math.min(1.0, Math.round(op * 100) / 100));
+      }
+      if (layout.buttons && typeof layout.buttons === 'object') {
+        for (const id of TOUCH_BUTTON_IDS) {
+          const entry = layout.buttons[id];
+          if (entry && Number.isFinite(Number(entry.x)) && Number.isFinite(Number(entry.y))) {
+            const sc = Number(entry.scale);
+            clean.buttons[id] = {
+              x: Math.round(Number(entry.x)),
+              y: Math.round(Number(entry.y)),
+              scale: Number.isFinite(sc) ? Math.max(0.6, Math.min(1.6, Math.round(sc * 100) / 100)) : 1.0
+            };
+          }
+        }
+      }
+    }
+    this.cache.settings.touchLayout = clean;
+    this.save();
+    return this.getTouchLayout();
+  }
+
+  resetTouchLayout() {
+    if (!this.cache.settings) {
+      this.cache.settings = this.createDefaultData().settings;
+    }
+    this.cache.settings.touchLayout = createDefaultTouchLayout();
+    this.save();
+    return this.getTouchLayout();
   }
 
   resetProgress() {

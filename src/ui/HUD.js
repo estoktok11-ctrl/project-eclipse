@@ -25,9 +25,9 @@ export class HUD {
     // --- 1. HP Bar Container (Bertema Adaptif) ---
     const hpBg = scene.add.graphics();
     hpBg.fillStyle(this.theme.bg, 0.92);
-    hpBg.fillRoundedRect(16, 14, 214, 28, 8);
+    hpBg.fillRoundedRect(16, 14, 202, 28, 8);
     hpBg.lineStyle(2, this.theme.primary, 0.95);
-    hpBg.strokeRoundedRect(16, 14, 214, 28, 8);
+    hpBg.strokeRoundedRect(16, 14, 202, 28, 8);
 
     // HP Bar Underfill (bayangan saat darah berkurang)
     this.hpGhostFill = scene.add.graphics();
@@ -49,7 +49,7 @@ export class HUD {
       ease: 'Sine.easeInOut'
     });
 
-    this.hpText = scene.add.text(128, 28, '100 / 100', {
+    this.hpText = scene.add.text(122, 28, '100 / 100', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '11px',
       fontWeight: 'bold',
@@ -59,13 +59,13 @@ export class HUD {
     // --- 2. Coin Counter (Bertema Adaptif) ---
     const coinBg = scene.add.graphics();
     coinBg.fillStyle(this.theme.bg, 0.92);
-    coinBg.fillRoundedRect(242, 14, 96, 28, 8);
+    coinBg.fillRoundedRect(226, 14, 88, 28, 8);
     coinBg.lineStyle(2, 0xeab308, 0.9);
-    coinBg.strokeRoundedRect(242, 14, 96, 28, 8);
+    coinBg.strokeRoundedRect(226, 14, 88, 28, 8);
 
-    this.coinIcon = scene.add.image(256, 28, 'item_coin').setDisplaySize(18, 18);
+    this.coinIcon = scene.add.image(240, 28, 'item_coin').setDisplaySize(18, 18);
 
-    this.coinText = scene.add.text(294, 28, '0', {
+    this.coinText = scene.add.text(276, 28, '0', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '13px',
       fontWeight: 'bold',
@@ -75,26 +75,27 @@ export class HUD {
     // --- 3. Score Counter (Bertema Adaptif) ---
     const scoreBg = scene.add.graphics();
     scoreBg.fillStyle(this.theme.bg, 0.92);
-    scoreBg.fillRoundedRect(350, 14, 134, 28, 8);
+    scoreBg.fillRoundedRect(322, 14, 126, 28, 8);
     scoreBg.lineStyle(2, this.theme.primary, 0.8);
-    scoreBg.strokeRoundedRect(350, 14, 134, 28, 8);
+    scoreBg.strokeRoundedRect(322, 14, 126, 28, 8);
 
-    this.scoreText = scene.add.text(417, 28, 'SKOR: 0', {
+    this.scoreText = scene.add.text(385, 28, 'SKOR: 0', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '12px',
       fontWeight: 'bold',
       fill: '#ffffff'
     }).setOrigin(0.5);
 
-    // --- 4. Level Title Badge (Bertema Adaptif) ---
-    const badgeW = 230;
+    // --- 4. Level Title Badge (Diposisikan rapi di sisi kanan sebelum tombol Pause agar tidak menimpa SKOR) ---
+    const badgeW = 236;
+    const badgeX = Math.max(458, width - 58 - badgeW);
     const badgeBg = scene.add.graphics();
-    badgeBg.fillStyle(this.theme.bg, 0.85);
-    badgeBg.fillRoundedRect((width - badgeW) / 2, 14, badgeW, 28, 8);
+    badgeBg.fillStyle(this.theme.bg, 0.88);
+    badgeBg.fillRoundedRect(badgeX, 14, badgeW, 28, 8);
     badgeBg.lineStyle(2, this.theme.primary, 0.9);
-    badgeBg.strokeRoundedRect((width - badgeW) / 2, 14, badgeW, 28, 8);
+    badgeBg.strokeRoundedRect(badgeX, 14, badgeW, 28, 8);
 
-    this.levelBadge = scene.add.text(width / 2, 28, '', {
+    this.levelBadge = scene.add.text(badgeX + badgeW / 2, 28, '', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '12px',
       fontWeight: 'bold',
@@ -305,7 +306,7 @@ export class HUD {
 
   renderHpBar() {
     this.hpFill.clear();
-    const w = 168;
+    const w = 158;
     const h = 18;
     const pct = Math.max(0, this.currentHp / this.maxHp);
 

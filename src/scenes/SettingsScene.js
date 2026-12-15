@@ -6,6 +6,7 @@ import Phaser from '../lib/phaser.js';
 import { StorageSystem } from '../systems/StorageSystem.js';
 import { AudioSystem } from '../systems/AudioSystem.js';
 import { SceneManager } from '../systems/SceneManager.js';
+import { TouchLayoutEditor } from '../ui/TouchControls.js';
 
 const KEYBIND_ACTIONS = [
   { action: 'left', label: 'Gerak Kiri', col: 0, row: 0 },
@@ -422,8 +423,34 @@ export class SettingsScene extends Phaser.Scene {
       this.controlsContainer.add([label, btn]);
     }
 
-    // Tombol Reset Default Keybinds
-    const resetKeyBtn = this.add.container(width / 2, 408);
+    // Tombol Buka Editor Drag & Drop Tombol Layar Sentuh + Reset Default Keybinds
+    const touchEditBtn = this.add.container(width / 2 - 140, 412);
+    const teBg = this.add.graphics();
+    teBg.fillStyle(0x0284c7, 0.98);
+    teBg.fillRoundedRect(-130, -16, 260, 32, 8);
+    teBg.lineStyle(2, 0xfacc15, 0.95);
+    teBg.strokeRoundedRect(-130, -16, 260, 32, 8);
+    const teTxt = this.add.text(0, 0, 'ATUR TOMBOL LAYAR (DRAG)', {
+      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+      fontSize: '11px',
+      fontWeight: 'bold',
+      fill: '#ffffff'
+    }).setOrigin(0.5);
+    touchEditBtn.add([teBg, teTxt]);
+    touchEditBtn.setSize(260, 32);
+    touchEditBtn.setInteractive({ useHandCursor: true });
+    touchEditBtn.on('pointerover', () => touchEditBtn.setScale(1.04));
+    touchEditBtn.on('pointerout', () => touchEditBtn.setScale(1.0));
+    touchEditBtn.on('pointerdown', () => {
+      this.cancelListening();
+      AudioSystem.playClick();
+      if (this.touchEditor) return;
+      this.touchEditor = new TouchLayoutEditor(this, null, () => {
+        this.touchEditor = null;
+      });
+    });
+
+    const resetKeyBtn = this.add.container(width / 2 + 145, 412);
     const rkBg = this.add.graphics();
     rkBg.fillStyle(0x475569, 0.95);
     rkBg.fillRoundedRect(-125, -16, 250, 32, 8);
@@ -431,7 +458,7 @@ export class SettingsScene extends Phaser.Scene {
     rkBg.strokeRoundedRect(-125, -16, 250, 32, 8);
     const rkTxt = this.add.text(0, 0, 'RESET TOMBOL DEFAULT', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-      fontSize: '12px',
+      fontSize: '11px',
       fontWeight: 'bold',
       fill: '#f8fafc'
     }).setOrigin(0.5);
@@ -439,11 +466,12 @@ export class SettingsScene extends Phaser.Scene {
     resetKeyBtn.setSize(250, 32);
     resetKeyBtn.setInteractive({ useHandCursor: true });
 
-    resetKeyBtn.on('pointerover', () => resetKeyBtn.setScale(1.05));
+    resetKeyBtn.on('pointerover', () => resetKeyBtn.setScale(1.04));
     resetKeyBtn.on('pointerout', () => resetKeyBtn.setScale(1.0));
     resetKeyBtn.on('pointerdown', () => {
       this.cancelListening();
       StorageSystem.resetKeybinds();
+      StorageSystem.resetTouchLayout();
       this.refreshKeybindButtons();
       AudioSystem.playClick();
       rkTxt.setText('TOMBOL DIKEMBALIKAN KE DEFAULT!');
@@ -452,7 +480,7 @@ export class SettingsScene extends Phaser.Scene {
       });
     });
 
-    this.controlsContainer.add(resetKeyBtn);
+    this.controlsContainer.add([touchEditBtn, resetKeyBtn]);
     this.refreshKeybindButtons();
   }
 

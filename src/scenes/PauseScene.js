@@ -8,6 +8,7 @@ import Phaser from '../lib/phaser.js';
 import { LEVEL_DATA, THEME_PALETTES } from '../config/constants.js';
 import { AudioSystem } from '../systems/AudioSystem.js';
 import { StorageSystem } from '../systems/StorageSystem.js';
+import { TouchLayoutEditor } from '../ui/TouchControls.js';
 
 export class PauseScene extends Phaser.Scene {
   constructor() {
@@ -31,7 +32,7 @@ export class PauseScene extends Phaser.Scene {
 
     // Dialog Box dengan Tema Level
     const boxW = 420;
-    const boxH = 420;
+    const boxH = 460;
     const box = this.add.graphics();
     box.fillStyle(this.palette.bg, 0.96);
     box.fillRoundedRect((width - boxW) / 2, (height - boxH) / 2, boxW, boxH, 16);
@@ -39,7 +40,7 @@ export class PauseScene extends Phaser.Scene {
     box.strokeRoundedRect((width - boxW) / 2, (height - boxH) / 2, boxW, boxH, 16);
 
     // Title & Info Bertema Level
-    this.add.text(width / 2, (height - boxH) / 2 + 34, 'PERMAINAN DIJEDA', {
+    this.add.text(width / 2, (height - boxH) / 2 + 32, 'PERMAINAN DIJEDA', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '21px',
       fontWeight: 'bold',
@@ -47,7 +48,7 @@ export class PauseScene extends Phaser.Scene {
       shadow: { offsetX: 0, offsetY: 2, color: this.palette.glowColor, blur: 12, fill: true }
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, (height - boxH) / 2 + 62, `${levelInfo.title} - [ TEMA: ${this.palette.name.toUpperCase()} ]`, {
+    this.add.text(width / 2, (height - boxH) / 2 + 58, `${levelInfo.title} - [ TEMA: ${this.palette.name.toUpperCase()} ]`, {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '12px',
       fontWeight: 'bold',
@@ -55,8 +56,8 @@ export class PauseScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // Buttons
-    const startY = (height - boxH) / 2 + 112;
-    const spacing = 48;
+    const startY = (height - boxH) / 2 + 104;
+    const spacing = 46;
 
     // 1. Tombol Lanjut: Lanjutkan Gameplay
     this.createBtn(width / 2, startY, 'LANJUTKAN BERMAIN', this.palette.primary, true, () => {
@@ -102,18 +103,35 @@ export class PauseScene extends Phaser.Scene {
     });
     invBtn.on('pointerup', () => invBtn.setScale(1.05));
 
-    // 3. Tombol Ulangi Level: Restart Level Aktif
-    this.createBtn(width / 2, startY + spacing * 2, 'ULANGI LEVEL INI', 0x334155, false, () => {
+    // 3. Tombol Custom Posisi & Ukuran Tombol Layar Sentuh (Drag & Drop)
+    this.createBtn(width / 2, startY + spacing * 2, 'ATUR TOMBOL LAYAR (DRAG)', 0x0369a1, false, () => {
+      if (this.touchEditor) return;
+      this.touchEditor = new TouchLayoutEditor(
+        this,
+        () => {
+          const gameScene = this.currentScene && this.scene.get ? this.scene.get(this.currentScene) : null;
+          if (gameScene && gameScene.touchControls && typeof gameScene.touchControls.applySavedLayout === 'function') {
+            gameScene.touchControls.applySavedLayout();
+          }
+        },
+        () => {
+          this.touchEditor = null;
+        }
+      );
+    });
+
+    // 4. Tombol Ulangi Level: Restart Level Aktif
+    this.createBtn(width / 2, startY + spacing * 3, 'ULANGI LEVEL INI', 0x334155, false, () => {
       this.exitTo('GameScene', { levelId: this.levelId });
     });
 
-    // 4. Tombol Pilih Level: Beralih ke Menu Pilih Level
-    this.createBtn(width / 2, startY + spacing * 3, 'PILIH LEVEL', 0x334155, false, () => {
+    // 5. Tombol Pilih Level: Beralih ke Menu Pilih Level
+    this.createBtn(width / 2, startY + spacing * 4, 'PILIH LEVEL', 0x334155, false, () => {
       this.exitTo('LevelSelectScene');
     });
 
-    // 5. Tombol Menu Utama: Kembali ke Beranda Utama
-    this.createBtn(width / 2, startY + spacing * 4, 'MENU UTAMA', 0x1e293b, false, () => {
+    // 6. Tombol Menu Utama: Kembali ke Beranda Utama
+    this.createBtn(width / 2, startY + spacing * 5, 'MENU UTAMA', 0x1e293b, false, () => {
       this.exitTo('MenuScene');
     });
 
