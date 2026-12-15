@@ -1,39 +1,39 @@
 /**
- * PROJECT ECLIPSE - Unified Input Manager
- * Menggabungkan input keyboard PC, virtual touchscreen HP, dan kursor mouse (pointer click)
- * menjadi satu antarmuka kontrol terpadu.
- * Pemain dapat mengklik tombol-tombol di layar atau mengklik layar secara langsung untuk menebas pedang.
+ * ECLIPSE - Unified Input Manager
+ * Menggabungkan input keyboard PC (mendukung custom keybind penuh),
+ * virtual touchscreen HP, dan kursor mouse (pointer click) menjadi satu antarmuka kontrol terpadu.
  */
 import Phaser from '../lib/phaser.js';
 import { StorageSystem } from './StorageSystem.js';
+
+const DIGIT_KEYCODE_MAP = {
+  '0': 'ZERO',
+  '1': 'ONE',
+  '2': 'TWO',
+  '3': 'THREE',
+  '4': 'FOUR',
+  '5': 'FIVE',
+  '6': 'SIX',
+  '7': 'SEVEN',
+  '8': 'EIGHT',
+  '9': 'NINE'
+};
 
 export class InputManager {
   constructor(scene, touchControls) {
     this.scene = scene;
     this.touchControls = touchControls;
 
-    // Inisialisasi keyboard cursors & keys
+    // Tombol panah & ESC tetap tersedia sebagai kontrol sekunder
     this.cursors = scene.input.keyboard.createCursorKeys();
-    this.keyA = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-    this.keyD = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
-    this.keyW = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
-    this.keySpace = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-    this.keyJ = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
-    this.keyK = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
-    this.keyZ = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
     this.keyEsc = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    this.keyP = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
 
-    // Tombol Skill Sihir (Q: Bola Api, E: Tombak Es, R: Sambaran Petir, F: Ledakan Gerhana)
-    this.keyQ = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
-    this.keyE = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
-    this.keyR = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
-    this.keyF = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F);
-
-    // Tombol Kemampuan Khusus Karakter (Dapat Dikonfigurasi di Pengaturan, Default: C)
+    // Peta tombol dinamis berdasarkan StorageSystem.getKeybinds()
+    this.boundNames = {};
+    this.boundKeys = {};
     this.abilityKeyName = null;
     this.keyAbility = null;
-    this.refreshAbilityKey();
+    this.refreshKeybinds();
 
     // State klik mouse kursor
     this.mouseAttack = false;
@@ -42,13 +42,10 @@ export class InputManager {
     // Event listener pointer mouse di layar game
     if (this.scene.input) {
       this.scene.input.on('pointerdown', (pointer) => {
-        // Hanya responsif terhadap klik kiri mouse (button === 0)
         if (pointer.button === 0) {
-          // Jangan picu serangan bebas jika mengklik tombol virtual di layar
           if (this.touchControls && this.touchControls.isPointerOnControl && this.touchControls.isPointerOnControl(pointer.x, pointer.y)) {
             return;
           }
-          // Jangan picu serangan bebas jika mengklik tombol pause di pojok kanan atas
           const { width } = this.scene.scale;
           if (pointer.x >= width - 65 && pointer.y <= 55) {
             return;
@@ -66,19 +63,53 @@ export class InputManager {
     }
   }
 
-  refreshAbilityKey() {
-    const desired = (StorageSystem && typeof StorageSystem.getAbilityKey === 'function')
-      ? StorageSystem.getAbilityKey()
-      : 'C';
-    if (this.abilityKeyName === desired && this.keyAbility) return;
-    this.abilityKeyName = desired;
+  resolveKeyCode(keyName) {
     const keyCodes = Phaser.Input.Keyboard.KeyCodes || {};
-    const code = keyCodes[desired] || keyCodes.C || 67;
-    this.keyAbility = this.scene.input.keyboard.addKey(code);
+    const upper = typeof keyName === 'string' ? keyName.toUpperCase() : '';
+    const mapped = DIGIT_KEYCODE_MAP[upper] || upper;
+    return keyCodes[mapped] || keyCodes[upper] || null;
+  }
+
+  refreshKeybinds() {
+    const binds = (StorageSystem && typeof StorageSystem.getKeybinds === 'function')
+      ? StorageSystem.getKeybinds()
+      : {
+          left: 'A', right: 'D', jump: 'SPACE', attack: 'J',
+          skill1: 'Q', skill2: 'E', skill3: 'R', skill4: 'F',
+          ability: 'C', pause: 'P'
+        };
+
+    for (const action of Object.keys(binds)) {
+      const desired = binds[action];
+      if (this.boundNames[action] === desired && this.boundKeys[action]) {
+        continue;
+      }
+      this.boundNames[action] = desired;
+      const code = this.resolveKeyCode(desired);
+      if (code != null && this.scene.input && this.scene.input.keyboard) {
+        this.boundKeys[action] = this.scene.input.keyboard.addKey(code);
+      }
+    }
+
+    this.abilityKeyName = this.boundNames.ability;
+    this.keyAbility = this.boundKeys.ability || null;
+  }
+
+  refreshAbilityKey() {
+    this.refreshKeybinds();
+  }
+
+  isArrowBoundElsewhere(arrowName, intendedAction) {
+    for (const action of Object.keys(this.boundNames)) {
+      if (action !== intendedAction && this.boundNames[action] === arrowName) {
+        return true;
+      }
+    }
+    return false;
   }
 
   getInputs() {
-    this.refreshAbilityKey();
+    this.refreshKeybinds();
 
     const touch = this.touchControls ? this.touchControls.getState() : {
       left: false,
@@ -91,30 +122,43 @@ export class InputManager {
       abilityJustPressed: false
     };
 
-    // Keyboard state
-    const kbLeft = this.cursors.left.isDown || this.keyA.isDown;
-    const kbRight = this.cursors.right.isDown || this.keyD.isDown;
-    const kbJump = this.cursors.up.isDown || this.keyW.isDown || this.keySpace.isDown;
-    const kbJumpJustPressed = Phaser.Input.Keyboard.JustDown(this.cursors.up) || 
-                              Phaser.Input.Keyboard.JustDown(this.keyW) || 
-                              Phaser.Input.Keyboard.JustDown(this.keySpace);
-    const kbAttack = this.keyJ.isDown || this.keyK.isDown || this.keyZ.isDown;
-    const kbAttackJustPressed = Phaser.Input.Keyboard.JustDown(this.keyJ) || 
-                                Phaser.Input.Keyboard.JustDown(this.keyK) || 
-                                Phaser.Input.Keyboard.JustDown(this.keyZ);
-    const kbPauseJustPressed = Phaser.Input.Keyboard.JustDown(this.keyEsc) || Phaser.Input.Keyboard.JustDown(this.keyP);
+    const kLeft = this.boundKeys.left;
+    const kRight = this.boundKeys.right;
+    const kJump = this.boundKeys.jump;
+    const kAttack = this.boundKeys.attack;
+    const kPause = this.boundKeys.pause;
+    const kSkill1 = this.boundKeys.skill1;
+    const kSkill2 = this.boundKeys.skill2;
+    const kSkill3 = this.boundKeys.skill3;
+    const kSkill4 = this.boundKeys.skill4;
+    const kAbility = this.boundKeys.ability;
 
-    // Skill keys state
-    const kbSkill1JustPressed = Phaser.Input.Keyboard.JustDown(this.keyQ);
-    const kbSkill2JustPressed = Phaser.Input.Keyboard.JustDown(this.keyE);
-    const kbSkill3JustPressed = Phaser.Input.Keyboard.JustDown(this.keyR);
-    const kbSkill4JustPressed = Phaser.Input.Keyboard.JustDown(this.keyF);
-    const kbAbilityJustPressed = this.keyAbility ? Phaser.Input.Keyboard.JustDown(this.keyAbility) : false;
+    const arrowLeftAllowed = !this.isArrowBoundElsewhere('LEFT', 'left');
+    const arrowRightAllowed = !this.isArrowBoundElsewhere('RIGHT', 'right');
+    const arrowUpAllowed = !this.isArrowBoundElsewhere('UP', 'jump');
+
+    // Keyboard state
+    const kbLeft = !!(kLeft && kLeft.isDown) || (arrowLeftAllowed && this.cursors.left.isDown);
+    const kbRight = !!(kRight && kRight.isDown) || (arrowRightAllowed && this.cursors.right.isDown);
+    const kbJump = !!(kJump && kJump.isDown) || (arrowUpAllowed && this.cursors.up.isDown);
+    const kbJumpJustPressed = (kJump ? Phaser.Input.Keyboard.JustDown(kJump) : false) ||
+                              (arrowUpAllowed && Phaser.Input.Keyboard.JustDown(this.cursors.up));
+    const kbAttack = !!(kAttack && kAttack.isDown);
+    const kbAttackJustPressed = kAttack ? Phaser.Input.Keyboard.JustDown(kAttack) : false;
+    const kbPauseJustPressed = Phaser.Input.Keyboard.JustDown(this.keyEsc) ||
+                               (kPause ? Phaser.Input.Keyboard.JustDown(kPause) : false);
+
+    // Skill & ability keys state
+    const kbSkill1JustPressed = kSkill1 ? Phaser.Input.Keyboard.JustDown(kSkill1) : false;
+    const kbSkill2JustPressed = kSkill2 ? Phaser.Input.Keyboard.JustDown(kSkill2) : false;
+    const kbSkill3JustPressed = kSkill3 ? Phaser.Input.Keyboard.JustDown(kSkill3) : false;
+    const kbSkill4JustPressed = kSkill4 ? Phaser.Input.Keyboard.JustDown(kSkill4) : false;
+    const kbAbilityJustPressed = kAbility ? Phaser.Input.Keyboard.JustDown(kAbility) : false;
 
     // Mouse click state
     const mouseAttack = this.mouseAttack;
     const mouseAttackJustPressed = this.mouseAttackJustPressed;
-    this.mouseAttackJustPressed = false; // Reset trigger 1 frame
+    this.mouseAttackJustPressed = false;
 
     return {
       left: kbLeft || touch.left,

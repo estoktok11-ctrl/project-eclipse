@@ -58,7 +58,7 @@ export class VictoryScene extends Phaser.Scene {
       shadow: { offsetX: 0, offsetY: 2, color: this.palette.glowColor, blur: 10, fill: true }
     }).setOrigin(0.5);
 
-    const subTitle = isGameCompleted ? 'PROJECT ECLIPSE - KRONIK PEDANG SURGAWI' : LEVEL_DATA[this.levelId].title;
+    const subTitle = isGameCompleted ? 'ECLIPSE - KRONIK PEDANG SURGAWI' : LEVEL_DATA[this.levelId].title;
     this.add.text(width / 2, (height - boxH) / 2 + 64, `${subTitle} - [${this.palette.name.toUpperCase()}]`, {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '13px',

@@ -12,6 +12,27 @@ import {
   BOSS_FIRST_CLEAR_REWARDS
 } from '../config/characterConfig.js';
 
+const DEFAULT_KEYBINDS = {
+  left: 'A',
+  right: 'D',
+  jump: 'SPACE',
+  attack: 'J',
+  skill1: 'Q',
+  skill2: 'E',
+  skill3: 'R',
+  skill4: 'F',
+  ability: 'C',
+  pause: 'P'
+};
+
+const VALID_KEY_NAMES = new Set([
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+  'SPACE', 'SHIFT', 'CTRL', 'ALT', 'ENTER', 'TAB',
+  'UP', 'DOWN', 'LEFT', 'RIGHT'
+]);
+
 class StorageManager {
   constructor() {
     this.key = GAME_CONFIG.STORAGE_KEY;
@@ -58,7 +79,8 @@ class StorageManager {
         muted: false,
         touchControlsAlways: false,
         invincibilityMode: false,
-        abilityKey: 'C'
+        abilityKey: DEFAULT_KEYBINDS.ability,
+        keybinds: { ...DEFAULT_KEYBINDS }
       }
     };
   }
@@ -137,16 +159,35 @@ class StorageManager {
     const rawSettings = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
     const bgmVol = Number(rawSettings.bgmVolume);
     const sfxVol = Number(rawSettings.sfxVolume);
-    const allowedAbilityKeys = ['C', 'V', 'X', 'T', 'SHIFT'];
-    const rawAbilityKey = typeof rawSettings.abilityKey === 'string' ? rawSettings.abilityKey.toUpperCase() : 'C';
-    const abilityKey = allowedAbilityKeys.includes(rawAbilityKey) ? rawAbilityKey : 'C';
+
+    // Validasi custom keybinds (kompatibel dengan simpanan abilityKey lama)
+    const keybinds = { ...DEFAULT_KEYBINDS };
+    if (rawSettings.keybinds && typeof rawSettings.keybinds === 'object') {
+      for (const action of Object.keys(DEFAULT_KEYBINDS)) {
+        const rawKey = rawSettings.keybinds[action];
+        if (typeof rawKey === 'string') {
+          const upper = rawKey.trim().toUpperCase();
+          if (VALID_KEY_NAMES.has(upper)) {
+            keybinds[action] = upper;
+          }
+        }
+      }
+    } else if (typeof rawSettings.abilityKey === 'string') {
+      const legacyAbility = rawSettings.abilityKey.trim().toUpperCase();
+      if (VALID_KEY_NAMES.has(legacyAbility)) {
+        keybinds.ability = legacyAbility;
+      }
+    }
+
+    const abilityKey = keybinds.ability;
     const settings = {
       bgmVolume: (Number.isFinite(bgmVol) && bgmVol >= 0 && bgmVol <= 1) ? bgmVol : defaults.settings.bgmVolume,
       sfxVolume: (Number.isFinite(sfxVol) && sfxVol >= 0 && sfxVol <= 1) ? sfxVol : defaults.settings.sfxVolume,
       muted: !!rawSettings.muted,
       touchControlsAlways: !!rawSettings.touchControlsAlways,
       invincibilityMode: !!rawSettings.invincibilityMode,
-      abilityKey
+      abilityKey,
+      keybinds
     };
 
     return {
@@ -409,24 +450,91 @@ class StorageManager {
     return this.setInvincibilityMode(!this.isInvincibilityEnabled());
   }
 
-  getAbilityKey() {
-    const allowed = ['C', 'V', 'X', 'T', 'SHIFT'];
-    const current = (this.cache && this.cache.settings && typeof this.cache.settings.abilityKey === 'string')
-      ? this.cache.settings.abilityKey.toUpperCase()
-      : 'C';
-    return allowed.includes(current) ? current : 'C';
+  getDefaultKeybinds() {
+    return { ...DEFAULT_KEYBINDS };
   }
 
-  setAbilityKey(keyName) {
-    const allowed = ['C', 'V', 'X', 'T', 'SHIFT'];
-    const normalized = typeof keyName === 'string' ? keyName.toUpperCase() : 'C';
-    const valid = allowed.includes(normalized) ? normalized : 'C';
+  normalizeKeyFromEvent(ev) {
+    if (!ev) return null;
+    const code = ev.code || '';
+    const key = ev.key || '';
+
+    if (code === 'Space' || key === ' ') return 'SPACE';
+    if (code === 'ShiftLeft' || code === 'ShiftRight' || key === 'Shift') return 'SHIFT';
+    if (code === 'ControlLeft' || code === 'ControlRight' || key === 'Control') return 'CTRL';
+    if (code === 'AltLeft' || code === 'AltRight' || key === 'Alt') return 'ALT';
+    if (code === 'Enter' || key === 'Enter') return 'ENTER';
+    if (code === 'Tab' || key === 'Tab') return 'TAB';
+    if (code === 'ArrowUp' || key === 'ArrowUp') return 'UP';
+    if (code === 'ArrowDown' || key === 'ArrowDown') return 'DOWN';
+    if (code === 'ArrowLeft' || key === 'ArrowLeft') return 'LEFT';
+    if (code === 'ArrowRight' || key === 'ArrowRight') return 'RIGHT';
+
+    if (/^Key([A-Z])$/.test(code)) return code.slice(3);
+    if (/^Digit([0-9])$/.test(code)) return code.slice(5);
+
+    const upper = String(key).trim().toUpperCase();
+    if (VALID_KEY_NAMES.has(upper)) return upper;
+    return null;
+  }
+
+  getKeybinds() {
     if (!this.cache.settings) {
       this.cache.settings = this.createDefaultData().settings;
     }
-    this.cache.settings.abilityKey = valid;
+    if (!this.cache.settings.keybinds) {
+      this.cache.settings.keybinds = { ...DEFAULT_KEYBINDS };
+    }
+    return { ...DEFAULT_KEYBINDS, ...this.cache.settings.keybinds };
+  }
+
+  getKeybind(action) {
+    const binds = this.getKeybinds();
+    return binds[action] || DEFAULT_KEYBINDS[action] || 'C';
+  }
+
+  setKeybind(action, keyName) {
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_KEYBINDS, action)) {
+      return null;
+    }
+    const normalized = typeof keyName === 'string' ? keyName.trim().toUpperCase() : '';
+    if (!VALID_KEY_NAMES.has(normalized)) {
+      return this.getKeybind(action);
+    }
+
+    const binds = this.getKeybinds();
+    const prevKey = binds[action];
+
+    // Jika tombol sudah dipakai aksi lain, tukar otomatis agar tidak bentrok
+    for (const otherAction of Object.keys(binds)) {
+      if (otherAction !== action && binds[otherAction] === normalized) {
+        binds[otherAction] = prevKey;
+      }
+    }
+
+    binds[action] = normalized;
+    this.cache.settings.keybinds = binds;
+    this.cache.settings.abilityKey = binds.ability;
     this.save();
-    return valid;
+    return normalized;
+  }
+
+  resetKeybinds() {
+    if (!this.cache.settings) {
+      this.cache.settings = this.createDefaultData().settings;
+    }
+    this.cache.settings.keybinds = { ...DEFAULT_KEYBINDS };
+    this.cache.settings.abilityKey = DEFAULT_KEYBINDS.ability;
+    this.save();
+    return { ...DEFAULT_KEYBINDS };
+  }
+
+  getAbilityKey() {
+    return this.getKeybind('ability');
+  }
+
+  setAbilityKey(keyName) {
+    return this.setKeybind('ability', keyName) || DEFAULT_KEYBINDS.ability;
   }
 
   cycleAbilityKey() {

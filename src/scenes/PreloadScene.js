@@ -21,7 +21,7 @@ export class PreloadScene extends Phaser.Scene {
     this.createBackground(width, height);
 
     // 2. Judul & Branding
-    const title = this.add.text(width / 2, height * 0.28, 'PROJECT ECLIPSE', {
+    const title = this.add.text(width / 2, height * 0.28, 'ECLIPSE', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '36px',
       fontWeight: '900',
@@ -139,7 +139,7 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     // Info TKJ
-    this.add.text(width / 2, height - 20, 'Tugas Akhir Kejuruan TKJ - Project Eclipse Petualangan 2D', {
+    this.add.text(width / 2, height - 20, 'Tugas Akhir Kejuruan TKJ - ECLIPSE Petualangan 2D', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '11px',
       fill: '#64748b'
@@ -173,8 +173,8 @@ export class PreloadScene extends Phaser.Scene {
         currentStep++;
 
         if (currentStep >= steps.length) {
-          this.time.delayedCall(450, () => {
-            this.showStartButton();
+          this.time.delayedCall(350, () => {
+            this.goDirectlyToMenu();
           });
         }
       }
@@ -213,61 +213,19 @@ export class PreloadScene extends Phaser.Scene {
     this.percentText.setText(`${pctNumber}%`);
   }
 
-  showStartButton() {
-    const { width, height } = this.scale;
+  goDirectlyToMenu() {
+    if (this._enteringMenu) return;
+    this._enteringMenu = true;
 
-    // Hapus status & bar
-    this.statusText.setVisible(false);
-    this.percentText.setVisible(false);
-
-    // Tombol Interaktif "MASUK KE PERMAINAN"
-    // Membuka izin AudioContext secara resmi via user gesture
-    const startBtn = this.add.container(width / 2, height * 0.56);
-
-    const btnW = 280;
-    const btnH = 46;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0284c7, 1);
-    bg.fillRoundedRect(-btnW / 2, -btnH / 2, btnW, btnH, 10);
-    bg.lineStyle(2, 0x38bdf8, 1);
-    bg.strokeRoundedRect(-btnW / 2, -btnH / 2, btnW, btnH, 10);
-
-    const label = this.add.text(0, 0, 'KLIK ATAU SENTUH UNTUK MASUK', {
-      fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-      fontSize: '13px',
-      fontWeight: 'bold',
-      fill: '#ffffff'
-    }).setOrigin(0.5);
-
-    startBtn.add([bg, label]);
-    startBtn.setSize(btnW, btnH);
-    startBtn.setInteractive({ useHandCursor: true });
-
-    // Efek Pulsing / Bernapas
-    this.tweens.add({
-      targets: startBtn,
-      scaleX: 1.05,
-      scaleY: 1.05,
-      duration: 700,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
-
-    const proceedToMenu = () => {
-      // Inisialisasi Audio Engine saat klik
+    try {
       AudioSystem.init();
-      AudioSystem.playClick();
+    } catch (e) {
+      // Browser autoplay policy akan membuka audio pada interaksi pertama di MenuScene
+    }
 
-      // Kamera Fade Out halus ke Menu
-      this.cameras.main.fade(300, 3, 7, 18);
-      this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.scene.start('MenuScene');
-      });
-    };
-
-    startBtn.once('pointerdown', proceedToMenu);
-    this.input.keyboard.once('keydown-SPACE', proceedToMenu);
-    this.input.keyboard.once('keydown-ENTER', proceedToMenu);
+    this.cameras.main.fade(250, 3, 7, 18);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.scene.start('MenuScene');
+    });
   }
 }

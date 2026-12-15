@@ -147,11 +147,15 @@ export class HUD {
     const { height } = scene.scale;
     this.skillDock = scene.add.container(width / 2, height - 32);
 
+    const kb = (StorageSystem && typeof StorageSystem.getKeybinds === 'function')
+      ? StorageSystem.getKeybinds()
+      : { skill1: 'Q', skill2: 'E', skill3: 'R', skill4: 'F' };
+
     const skills = [
-      { id: 'fireball', key: 'Q', texture: 'ui_skill_fireball', label: 'Bola Api', color: 0xf97316 },
-      { id: 'ice_spear', key: 'E', texture: 'ui_skill_ice_spear', label: 'Tombak Es', color: 0x38bdf8 },
-      { id: 'thunder_strike', key: 'R', texture: 'ui_skill_thunder', label: 'Petir', color: 0x67e8f9 },
-      { id: 'eclipse_burst', key: 'F', texture: 'ui_skill_eclipse', label: 'Gerhana', color: 0xa855f7 }
+      { id: 'fireball', action: 'skill1', key: kb.skill1 || 'Q', texture: 'ui_skill_fireball', label: 'Bola Api', color: 0xf97316 },
+      { id: 'ice_spear', action: 'skill2', key: kb.skill2 || 'E', texture: 'ui_skill_ice_spear', label: 'Tombak Es', color: 0x38bdf8 },
+      { id: 'thunder_strike', action: 'skill3', key: kb.skill3 || 'R', texture: 'ui_skill_thunder', label: 'Petir', color: 0x67e8f9 },
+      { id: 'eclipse_burst', action: 'skill4', key: kb.skill4 || 'F', texture: 'ui_skill_eclipse', label: 'Gerhana', color: 0xa855f7 }
     ];
 
     const slotW = 42;
@@ -201,9 +205,11 @@ export class HUD {
 
       this.skillSlots[sk.id] = {
         container: slotContainer,
+        action: sk.action,
         icon,
         cdOverlay,
         frame,
+        keyBadge,
         cdText,
         color: sk.color
       };
@@ -417,9 +423,18 @@ export class HUD {
    */
   updateSkills(skillSystem) {
     if (!skillSystem || !this.skillSlots) return;
+    const kb = (StorageSystem && typeof StorageSystem.getKeybinds === 'function')
+      ? StorageSystem.getKeybinds()
+      : null;
 
     for (const id in this.skillSlots) {
       const slot = this.skillSlots[id];
+      if (kb && slot.action && slot.keyBadge && kb[slot.action]) {
+        const displayKey = kb[slot.action].length > 3 ? kb[slot.action].slice(0, 3) : kb[slot.action];
+        if (slot.keyBadge.text !== displayKey) {
+          slot.keyBadge.setText(displayKey);
+        }
+      }
       const pct = skillSystem.getCooldownPercent(id);
       const remSec = skillSystem.getRemainingSeconds(id);
 

@@ -18,8 +18,16 @@ export class MenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this._isTransitioning = false;
 
-    // Putar musik tema menu
+    // Putar musik tema menu & buka izin AudioContext pada interaksi pertama
     AudioSystem.playBgm('menu');
+    const unlockAudioOnce = () => {
+      AudioSystem.init();
+      AudioSystem.playBgm('menu');
+    };
+    this.input.once('pointerdown', unlockAudioOnce);
+    if (this.input.keyboard) {
+      this.input.keyboard.once('keydown', unlockAudioOnce);
+    }
 
     // 1. Latar Belakang Sinematik
     this.add.image(width / 2, height / 2, 'bg_sanctuary_eclipse').setDisplaySize(width, height);
@@ -43,7 +51,7 @@ export class MenuScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     });
 
-    const titleText = this.add.text(0, -10, 'PROJECT ECLIPSE', {
+    const titleText = this.add.text(0, -10, 'ECLIPSE', {
       fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
       fontSize: '42px',
       fontWeight: '900',
@@ -122,7 +130,7 @@ export class MenuScene extends Phaser.Scene {
       SceneManager.transitionTo(this, 'LevelSelectScene');
     });
 
-    this.createButton(width / 2, startY + spacing * 3, 'PENGATURAN SUARA', '#475569', () => {
+    this.createButton(width / 2, startY + spacing * 3, 'PENGATURAN & TOMBOL', '#475569', () => {
       SceneManager.transitionTo(this, 'SettingsScene');
     });
 
@@ -236,11 +244,15 @@ export class MenuScene extends Phaser.Scene {
       fill: '#38bdf8'
     }).setOrigin(0.5);
 
+    const kb = (StorageSystem && typeof StorageSystem.getKeybinds === 'function')
+      ? StorageSystem.getKeybinds()
+      : { left: 'A', right: 'D', jump: 'SPACE', attack: 'J', skill1: 'Q', skill2: 'E', skill3: 'R', skill4: 'F', ability: 'C', pause: 'P' };
+
     const helpContent = 
-      "KONTROL KOMPUTER & MOUSE:\n" +
-      "- [A] / [D] atau Panah: Bergerak Kiri / Kanan  |  [SPASI]: Lompat / Lompat Ganda\n" +
-      "- [J] atau Klik Kiri: Serangan Utama Karakter\n" +
-      "- [Q] Bola Api  |  [E] Tombak Es  |  [R] Sambaran Petir  |  [F] Ledakan Gerhana\n\n" +
+      "KONTROL KOMPUTER & MOUSE (BISA DIUBAH DI PENGATURAN & TOMBOL):\n" +
+      `- [${kb.left}] / [${kb.right}] (atau Panah): Kiri / Kanan  |  [${kb.jump}]: Lompat / Lompat Ganda\n` +
+      `- [${kb.attack}] atau Klik Kiri: Serangan Utama  |  [${kb.ability}]: Kemampuan Karakter  |  [${kb.pause}]/ESC: Jeda\n` +
+      `- [${kb.skill1}] Bola Api  |  [${kb.skill2}] Tombak Es  |  [${kb.skill3}] Petir  |  [${kb.skill4}] Gerhana\n\n` +
       "KONTROL PONSEL (LAYAR SENTUH):\n" +
       "- Tombol Panah Kiri & Kanan di kiri layar, Lompat, Serang & 4 Skill Sihir di kanan layar\n\n" +
       "TOKO KARAKTER & MISI:\n" +
