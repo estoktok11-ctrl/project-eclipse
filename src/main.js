@@ -70,19 +70,21 @@ function initGame() {
     if (!window.game) {
       window.game = new PhaserLib.Game(config);
 
-      // Auto-refresh scale saat window di-resize atau orientasi HP berganti
-      window.addEventListener('resize', () => {
+      // Auto-refresh scale saat window/viewport di-resize atau orientasi HP berganti
+      const refreshScale = () => {
         if (window.game && window.game.scale) {
           window.game.scale.refresh();
         }
-      });
+      };
+
+      window.addEventListener('resize', refreshScale);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', refreshScale);
+      }
 
       window.addEventListener('orientationchange', () => {
-        setTimeout(() => {
-          if (window.game && window.game.scale) {
-            window.game.scale.refresh();
-          }
-        }, 200);
+        setTimeout(refreshScale, 200);
+        setTimeout(refreshScale, 500);
       });
     }
   } else {

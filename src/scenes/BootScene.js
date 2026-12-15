@@ -25,8 +25,8 @@ export class BootScene extends Phaser.Scene {
       AudioSystem.init();
     });
 
-    // Pindah ke PreloadScene (Loading Screen Interaktif)
-    this.scene.start('PreloadScene');
+    // Langsung masuk ke MenuScene tanpa layar loading tambahan (semua aset sudah siap)
+    this.scene.start('MenuScene');
   }
 
   createPlayerAnimations() {

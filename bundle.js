@@ -17579,15 +17579,16 @@
   /* ================= FILE: TouchControls.js ================= */
   /**
    * ECLIPSE - Virtual Touchscreen & Cursor Controls + Interactive Touch Layout Editor
-   * Menyediakan tombol D-pad (Kiri, Kanan), aksi (Jump, Attack), 4 Skill Sihir, dan Kemampuan Karakter
-   * yang posisinya, ukurannya, serta transparansinya dapat dikustomisasi (drag & drop) oleh pemain.
+   * Menggunakan Zone interaktif langsung di scene (scrollFactor 0, depth 155) sehingga
+   * 100% akurat di HP maupun PC pada resolusi HD 2x dan posisi kamera mana pun.
    */
   
   class TouchControls {
     constructor(scene, themeKey = 'forest') {
       this.scene = scene;
       this.theme = THEME_PALETTES[themeKey] || THEME_PALETTES.forest;
-      this.container = scene.add.container(0, 0).setScrollFactor(0).setDepth(150);
+      this.allObjects = [];
+      this.baseOpacity = 0.9;
   
       // State input sentuh / klik
       this.state = {
@@ -17605,16 +17606,15 @@
         abilityJustPressed: false
       };
   
-      // Deteksi apakah perangkat mendukung sentuhan
       this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 1024;
+  
+      // Aktifkan multi-touch (mendukung hingga 5 jari bersamaan)
+      if (this.scene.input) {
+        this.scene.input.addPointer(4);
+      }
   
       this.createControls();
       this.applySavedLayout();
-  
-      // Aktifkan multi-touch (mendukung hingga 4 jari bersamaan)
-      if (this.scene.input) {
-        this.scene.input.addPointer(3);
-      }
     }
   
     static getDefaultPositions(width, height) {
@@ -17635,22 +17635,22 @@
       const { width, height } = this.scene.scale;
       const defs = TouchControls.getDefaultPositions(width, height);
   
-      this.btnLeft = this.createButton(defs.left.x, defs.left.y, defs.left.texture, defs.left.size, this.theme.border, (down) => {
+      this.btnLeft = this.createActionButton(defs.left.x, defs.left.y, defs.left.texture, defs.left.size, this.theme.border, (down) => {
         this.state.left = down;
       });
   
-      this.btnRight = this.createButton(defs.right.x, defs.right.y, defs.right.texture, defs.right.size, this.theme.border, (down) => {
+      this.btnRight = this.createActionButton(defs.right.x, defs.right.y, defs.right.texture, defs.right.size, this.theme.border, (down) => {
         this.state.right = down;
       });
   
-      this.btnAttack = this.createButton(defs.attack.x, defs.attack.y, defs.attack.texture, defs.attack.size, this.theme.accent, (down) => {
+      this.btnAttack = this.createActionButton(defs.attack.x, defs.attack.y, defs.attack.texture, defs.attack.size, this.theme.accent, (down) => {
         if (down && !this.state.attack) {
           this.state.attackJustPressed = true;
         }
         this.state.attack = down;
       });
   
-      this.btnJump = this.createButton(defs.jump.x, defs.jump.y, defs.jump.texture, defs.jump.size, this.theme.primary, (down) => {
+      this.btnJump = this.createActionButton(defs.jump.x, defs.jump.y, defs.jump.texture, defs.jump.size, this.theme.primary, (down) => {
         if (down && !this.state.jump) {
           this.state.jumpJustPressed = true;
         }
@@ -17676,9 +17676,10 @@
       this.btnAbility = this.createSkillButton(defs.ability.x, defs.ability.y, defs.ability.texture, defs.ability.size, 'character_ability', () => {
         this.state.abilityJustPressed = true;
       });
-      this.btnAbility.setVisible(false);
-      this.abilityRing = this.scene.add.graphics();
-      this.btnAbility.add(this.abilityRing);
+      this.abilityRing = this.scene.add.graphics().setScrollFactor(0).setDepth(153);
+      this.btnAbility.abilityRing = this.abilityRing;
+      this.allObjects.push(this.abilityRing);
+      this.setButtonVisible(this.btnAbility, false);
   
       this.skillButtons = [this.btnSkill1, this.btnSkill2, this.btnSkill3, this.btnSkill4];
   
@@ -17693,14 +17694,159 @@
         skill4: this.btnSkill4,
         ability: this.btnAbility
       };
+    }
   
-      this.container.add([
-        this.btnLeft, this.btnRight, this.btnAttack, this.btnJump,
-        this.btnSkill1, this.btnSkill2, this.btnSkill3, this.btnSkill4,
-        this.btnAbility
-      ]);
+    createActionButton(x, y, textureKey, size, tintColor, callback) {
+      const img = this.scene.add.image(x, y, textureKey)
+        .setDisplaySize(size, size)
+        .setTint(tintColor)
+        .setScrollFactor(0)
+        .setDepth(150);
   
-      this.container.setAlpha(this.isTouchDevice ? 0.95 : 0.85);
+      const hitSize = Math.round(size * 1.35);
+      const zone = this.scene.add.zone(x, y, hitSize, hitSize)
+        .setScrollFactor(0)
+        .setDepth(155)
+        .setInteractive({ useHandCursor: true });
+  
+      const btn = {
+        x,
+        y,
+        active: true,
+        visible: true,
+        baseSize: size,
+        baseScale: 1.0,
+        img,
+        zone,
+        isDown: false
+      };
+  
+      const setVisualScale = (mult) => {
+        const display = btn.baseSize * btn.baseScale * mult;
+        img.setDisplaySize(display, display);
+      };
+  
+      zone.on('pointerover', () => {
+        if (!btn.visible) return;
+        setVisualScale(1.08);
+        img.setAlpha(1.0);
+      });
+  
+      zone.on('pointerout', () => {
+        setVisualScale(1.0);
+        img.setAlpha(this.baseOpacity);
+        if (btn.isDown) {
+          btn.isDown = false;
+          callback(false);
+        }
+      });
+  
+      zone.on('pointerdown', (pointer, lx, ly, event) => {
+        if (!btn.visible) return;
+        if (event && typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
+        btn.isDown = true;
+        setVisualScale(0.92);
+        img.setAlpha(1.0);
+        callback(true);
+      });
+  
+      zone.on('pointerup', () => {
+        setVisualScale(1.0);
+        img.setAlpha(this.baseOpacity);
+        if (btn.isDown) {
+          btn.isDown = false;
+          callback(false);
+        }
+      });
+  
+      this.allObjects.push(img, zone);
+      return btn;
+    }
+  
+    createSkillButton(x, y, textureKey, size, skillId, onTrigger) {
+      const img = this.scene.add.image(x, y, textureKey)
+        .setDisplaySize(size, size)
+        .setScrollFactor(0)
+        .setDepth(150);
+  
+      const cdOverlay = this.scene.add.graphics()
+        .setScrollFactor(0)
+        .setDepth(151);
+  
+      const cdText = this.scene.add.text(x, y, '', {
+        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+        fontSize: '11px',
+        fontWeight: '900',
+        fill: '#fde047',
+        stroke: '#0f172a',
+        strokeThickness: 3
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(152).setVisible(false);
+  
+      const hitSize = Math.round(size * 1.35);
+      const zone = this.scene.add.zone(x, y, hitSize, hitSize)
+        .setScrollFactor(0)
+        .setDepth(155)
+        .setInteractive({ useHandCursor: true });
+  
+      const btn = {
+        x,
+        y,
+        active: true,
+        visible: true,
+        size,
+        baseSize: size,
+        baseScale: 1.0,
+        skillId,
+        img,
+        cdOverlay,
+        cdText,
+        zone
+      };
+  
+      const setVisualScale = (mult) => {
+        const display = btn.baseSize * btn.baseScale * mult;
+        img.setDisplaySize(display, display);
+      };
+  
+      zone.on('pointerover', () => {
+        if (!btn.visible) return;
+        setVisualScale(1.08);
+      });
+  
+      zone.on('pointerout', () => {
+        setVisualScale(1.0);
+      });
+  
+      zone.on('pointerdown', (pointer, lx, ly, event) => {
+        if (!btn.visible) return;
+        if (event && typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
+        setVisualScale(0.92);
+        onTrigger();
+      });
+  
+      zone.on('pointerup', () => {
+        setVisualScale(1.0);
+      });
+  
+      this.allObjects.push(img, cdOverlay, cdText, zone);
+      return btn;
+    }
+  
+    setButtonVisible(btn, visible) {
+      if (!btn) return;
+      btn.visible = !!visible;
+      if (btn.img) btn.img.setVisible(btn.visible);
+      if (btn.cdOverlay) btn.cdOverlay.setVisible(btn.visible);
+      if (btn.cdText && !btn.visible) btn.cdText.setVisible(false);
+      if (btn.abilityRing) btn.abilityRing.setVisible(btn.visible);
+      if (btn.zone) {
+        btn.zone.setVisible(btn.visible);
+        if (btn.zone.input) btn.zone.input.enabled = btn.visible;
+      }
     }
   
     applySavedLayout() {
@@ -17711,8 +17857,7 @@
         ? StorageSystem.getTouchLayout()
         : { opacity: this.isTouchDevice ? 0.95 : 0.85, buttons: {} };
   
-      const opacity = typeof saved.opacity === 'number' ? saved.opacity : (this.isTouchDevice ? 0.95 : 0.85);
-      this.container.setAlpha(opacity);
+      this.baseOpacity = typeof saved.opacity === 'number' ? saved.opacity : (this.isTouchDevice ? 0.95 : 0.85);
   
       for (const id of Object.keys(this.buttonMap)) {
         const btn = this.buttonMap[id];
@@ -17724,65 +17869,29 @@
         const targetY = custom ? Phaser.Math.Clamp(custom.y, 64, height - 28) : def.y;
         const targetScale = custom && typeof custom.scale === 'number' ? custom.scale : 1.0;
   
-        btn.setPosition(targetX, targetY);
+        btn.x = targetX;
+        btn.y = targetY;
         btn.baseScale = targetScale;
-        if (btn.isImageButton && btn.baseSize) {
-          btn.setDisplaySize(btn.baseSize * targetScale, btn.baseSize * targetScale);
-          btn.baseScaleX = btn.scaleX;
-          btn.baseScaleY = btn.scaleY;
-        } else {
-          btn.setScale(targetScale);
+  
+        const displaySize = btn.baseSize * targetScale;
+        const hitSize = Math.max(48, Math.round(displaySize * 1.35));
+  
+        if (btn.img) {
+          btn.img.setPosition(targetX, targetY);
+          btn.img.setDisplaySize(displaySize, displaySize);
+          btn.img.setAlpha(this.baseOpacity);
+        }
+        if (btn.cdText) {
+          btn.cdText.setPosition(targetX, targetY);
+        }
+        if (btn.zone) {
+          btn.zone.setPosition(targetX, targetY);
+          btn.zone.setSize(hitSize, hitSize);
+          if (btn.zone.input && btn.zone.input.hitArea && typeof btn.zone.input.hitArea.setSize === 'function') {
+            btn.zone.input.hitArea.setSize(hitSize, hitSize);
+          }
         }
       }
-    }
-  
-    createSkillButton(x, y, textureKey, size, skillId, onTrigger) {
-      const btn = this.scene.add.container(x, y);
-      btn.baseScale = 1.0;
-  
-      const img = this.scene.add.image(0, 0, textureKey)
-        .setDisplaySize(size, size)
-        .setInteractive({
-          useHandCursor: true,
-          hitArea: new Phaser.Geom.Circle(size / 2, size / 2, (size / 2) * 1.25),
-          hitAreaCallback: Phaser.Geom.Circle.Contains
-        });
-  
-      const cdOverlay = this.scene.add.graphics();
-      const cdText = this.scene.add.text(0, 0, '', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '11px',
-        fontWeight: '900',
-        fill: '#fde047',
-        stroke: '#0f172a',
-        strokeThickness: 3
-      }).setOrigin(0.5).setVisible(false);
-  
-      img.on('pointerover', () => {
-        btn.setScale((btn.baseScale || 1.0) * 1.1);
-      });
-  
-      img.on('pointerout', () => {
-        btn.setScale(btn.baseScale || 1.0);
-      });
-  
-      img.on('pointerdown', () => {
-        btn.setScale((btn.baseScale || 1.0) * 0.92);
-        onTrigger();
-      });
-  
-      img.on('pointerup', () => {
-        btn.setScale(btn.baseScale || 1.0);
-      });
-  
-      btn.add([img, cdOverlay, cdText]);
-      btn.size = size;
-      btn.skillId = skillId;
-      btn.img = img;
-      btn.cdOverlay = cdOverlay;
-      btn.cdText = cdText;
-  
-      return btn;
     }
   
     updateCooldowns(skillSystem) {
@@ -17792,18 +17901,19 @@
         if (!btn || !btn.active) continue;
         const pct = skillSystem.getCooldownPercent(btn.skillId);
         const remainingSec = skillSystem.getRemainingSeconds(btn.skillId);
+        const radius = (btn.baseSize * btn.baseScale) / 2;
   
         btn.cdOverlay.clear();
   
         if (pct > 0) {
-          btn.img.setAlpha(0.45);
+          btn.img.setAlpha(this.baseOpacity * 0.45);
           btn.cdOverlay.fillStyle(0x0f172a, 0.75);
-          btn.cdOverlay.fillCircle(0, 0, btn.size / 2);
+          btn.cdOverlay.fillCircle(btn.x, btn.y, radius);
   
-          btn.cdText.setVisible(true);
+          btn.cdText.setVisible(btn.visible);
           btn.cdText.setText(remainingSec > 1 ? Math.ceil(remainingSec) + 's' : remainingSec.toFixed(1) + 's');
         } else {
-          btn.img.setAlpha(1.0);
+          btn.img.setAlpha(this.baseOpacity);
           btn.cdText.setVisible(false);
         }
       }
@@ -17812,118 +17922,67 @@
     configureCharacterAbility(abilitySystem) {
       if (!this.btnAbility || !abilitySystem) return;
       if (abilitySystem.isAutomatic()) {
-        this.btnAbility.setVisible(false);
+        this.setButtonVisible(this.btnAbility, false);
         return;
       }
       const status = abilitySystem.getStatus();
       if (this.btnAbility.img && typeof this.btnAbility.img.setTexture === 'function') {
         if (this.scene.textures && this.scene.textures.exists && this.scene.textures.exists(status.icon)) {
           this.btnAbility.img.setTexture(status.icon);
+          const displaySize = this.btnAbility.baseSize * this.btnAbility.baseScale;
+          this.btnAbility.img.setDisplaySize(displaySize, displaySize);
         }
       }
-      this.btnAbility.setVisible(true);
+      this.setButtonVisible(this.btnAbility, true);
       this.updateAbility(abilitySystem);
     }
   
     updateAbility(abilitySystem) {
       if (!this.btnAbility || !abilitySystem) return;
       if (abilitySystem.isAutomatic()) {
-        this.btnAbility.setVisible(false);
+        this.setButtonVisible(this.btnAbility, false);
         return;
       }
       const status = abilitySystem.getStatus();
-      this.btnAbility.setVisible(true);
+      this.setButtonVisible(this.btnAbility, true);
+      const radius = (this.btnAbility.baseSize * this.btnAbility.baseScale) / 2;
+  
       this.btnAbility.cdOverlay.clear();
       if (this.abilityRing) this.abilityRing.clear();
   
       if (status.isActive) {
-        this.btnAbility.img.setAlpha(1.0);
+        this.btnAbility.img.setAlpha(this.baseOpacity);
         if (this.abilityRing) {
           this.abilityRing.lineStyle(3, 0xfacc15, 1);
-          this.abilityRing.strokeCircle(0, 0, this.btnAbility.size / 2 + 2);
+          this.abilityRing.strokeCircle(this.btnAbility.x, this.btnAbility.y, radius + 2);
         }
         this.btnAbility.cdText.setVisible(true);
         this.btnAbility.cdText.setText(status.activeRemainingSec.toFixed(1) + 'd');
       } else if (!status.isReady && status.cooldownRemainingMs > 0) {
-        this.btnAbility.img.setAlpha(0.45);
+        this.btnAbility.img.setAlpha(this.baseOpacity * 0.45);
         this.btnAbility.cdOverlay.fillStyle(0x0f172a, 0.76);
-        this.btnAbility.cdOverlay.fillCircle(0, 0, this.btnAbility.size / 2);
+        this.btnAbility.cdOverlay.fillCircle(this.btnAbility.x, this.btnAbility.y, radius);
         this.btnAbility.cdText.setVisible(true);
         this.btnAbility.cdText.setText(Math.ceil(status.cooldownRemainingSec) + 'd');
       } else {
-        this.btnAbility.img.setAlpha(1.0);
+        this.btnAbility.img.setAlpha(this.baseOpacity);
         if (this.abilityRing) {
           this.abilityRing.lineStyle(2.2, status.color || 0x38bdf8, 0.95);
-          this.abilityRing.strokeCircle(0, 0, this.btnAbility.size / 2 + 1);
+          this.abilityRing.strokeCircle(this.btnAbility.x, this.btnAbility.y, radius + 1);
         }
         this.btnAbility.cdText.setVisible(false);
       }
     }
   
-    createButton(x, y, textureKey, size, tintColor, callback) {
-      const btn = this.scene.add.image(x, y, textureKey)
-        .setDisplaySize(size, size)
-        .setTint(tintColor)
-        .setInteractive({
-          useHandCursor: true,
-          hitArea: new Phaser.Geom.Circle(size / 2, size / 2, (size / 2) * 1.25),
-          hitAreaCallback: Phaser.Geom.Circle.Contains
-        });
-  
-      btn.isImageButton = true;
-      btn.baseSize = size;
-      btn.baseScale = 1.0;
-      btn.baseScaleX = btn.scaleX;
-      btn.baseScaleY = btn.scaleY;
-  
-      btn.on('pointerover', () => {
-        btn.setScale((btn.baseScaleX || 1) * 1.1, (btn.baseScaleY || 1) * 1.1);
-        btn.setAlpha(1.0);
-      });
-  
-      btn.on('pointerout', () => {
-        btn.setScale(btn.baseScaleX || 1, btn.baseScaleY || 1);
-        btn.setAlpha(1.0);
-        callback(false);
-      });
-  
-      btn.on('pointerdown', () => {
-        btn.setScale((btn.baseScaleX || 1) * 0.92, (btn.baseScaleY || 1) * 0.92);
-        btn.setAlpha(1.0);
-        callback(true);
-      });
-  
-      btn.on('pointerup', () => {
-        btn.setScale(btn.baseScaleX || 1, btn.baseScaleY || 1);
-        btn.setAlpha(1.0);
-        callback(false);
-      });
-  
-      return btn;
-    }
-  
     isPointerOnControl(px, py) {
-      const buttons = [this.btnLeft, this.btnRight, this.btnAttack, this.btnJump];
-      for (const b of buttons) {
-        if (b && b.active) {
-          const radius = 48 * (b.baseScale || 1.0);
+      if (!this.buttonMap) return false;
+      for (const id of Object.keys(this.buttonMap)) {
+        const b = this.buttonMap[id];
+        if (b && b.active && b.visible) {
+          const radius = Math.max(36, (b.baseSize * (b.baseScale || 1.0)) * 0.78);
           const dist = Phaser.Math.Distance.Between(px, py, b.x, b.y);
           if (dist <= radius) return true;
         }
-      }
-      if (this.skillButtons) {
-        for (const sb of this.skillButtons) {
-          if (sb && sb.active) {
-            const radius = 36 * (sb.baseScale || 1.0);
-            const dist = Phaser.Math.Distance.Between(px, py, sb.x, sb.y);
-            if (dist <= radius) return true;
-          }
-        }
-      }
-      if (this.btnAbility && this.btnAbility.active && this.btnAbility.visible) {
-        const radius = 38 * (this.btnAbility.baseScale || 1.0);
-        const dist = Phaser.Math.Distance.Between(px, py, this.btnAbility.x, this.btnAbility.y);
-        if (dist <= radius) return true;
       }
       return false;
     }
@@ -17941,7 +18000,11 @@
     }
   
     setVisible(visible) {
-      this.container.setVisible(visible);
+      if (!this.buttonMap) return;
+      for (const id of Object.keys(this.buttonMap)) {
+        if (id === 'ability' && visible && !this.buttonMap[id].visible) continue;
+        this.setButtonVisible(this.buttonMap[id], visible);
+      }
     }
   }
   
@@ -17974,20 +18037,28 @@
   
       this.selectedId = 'jump';
       this.items = {};
-      this.root = scene.add.container(0, 0).setScrollFactor(0).setDepth(500);
+      this.uiObjects = [];
   
       this.buildUI();
+    }
+  
+    track(obj) {
+      this.uiObjects.push(obj);
+      return obj;
     }
   
     buildUI() {
       const { width, height } = this;
   
       // Latar belakang gelap semi-transparan dengan grid tipis
-      const backdrop = this.scene.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.84)
-        .setInteractive();
-      this.root.add(backdrop);
+      const backdrop = this.track(
+        this.scene.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.86)
+          .setScrollFactor(0)
+          .setDepth(500)
+          .setInteractive()
+      );
   
-      const grid = this.scene.add.graphics();
+      const grid = this.track(this.scene.add.graphics().setScrollFactor(0).setDepth(501));
       grid.lineStyle(1, 0x38bdf8, 0.08);
       for (let gx = 40; gx < width; gx += 40) {
         grid.lineBetween(gx, 60, gx, height);
@@ -17995,137 +18066,157 @@
       for (let gy = 60; gy < height; gy += 40) {
         grid.lineBetween(0, gy, width, gy);
       }
-      this.root.add(grid);
   
       // Toolbar Atas
-      const barBg = this.scene.add.graphics();
+      const barBg = this.track(this.scene.add.graphics().setScrollFactor(0).setDepth(520));
       barBg.fillStyle(0x0f172a, 0.97);
       barBg.fillRect(0, 0, width, 56);
       barBg.lineStyle(2, 0x38bdf8, 0.85);
       barBg.lineBetween(0, 56, width, 56);
-      this.root.add(barBg);
   
-      this.selectedLabel = this.scene.add.text(14, 18, '', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '12px',
-        fontWeight: 'bold',
-        fill: '#fde047'
-      }).setOrigin(0, 0.5);
+      this.selectedLabel = this.track(
+        this.scene.add.text(14, 18, '', {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '12px',
+          fontWeight: 'bold',
+          fill: '#fde047'
+        }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(522)
+      );
   
-      const tipText = this.scene.add.text(14, 38, 'Seret tombol di layar untuk pindah posisi', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '10px',
-        fill: '#94a3b8'
-      }).setOrigin(0, 0.5);
-      this.root.add([this.selectedLabel, tipText]);
+      this.track(
+        this.scene.add.text(14, 38, 'Seret tombol di layar untuk pindah posisi', {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '10px',
+          fill: '#94a3b8'
+        }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(522)
+      );
   
       // Kontrol Ukuran Tombol Terpilih
       const sizeX = Math.max(255, width * 0.36);
-      const sizeTitle = this.scene.add.text(sizeX, 14, 'UKURAN', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '9px',
-        fontWeight: 'bold',
-        fill: '#94a3b8'
-      }).setOrigin(0.5);
-      this.sizeValText = this.scene.add.text(sizeX, 36, '100%', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '12px',
-        fontWeight: 'bold',
-        fill: '#38bdf8'
-      }).setOrigin(0.5);
-      const sizeMinus = this.makeToolBtn(sizeX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustSelectedScale(-0.1));
-      const sizePlus = this.makeToolBtn(sizeX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustSelectedScale(0.1));
-      this.root.add([sizeTitle, this.sizeValText, sizeMinus, sizePlus]);
+      this.track(
+        this.scene.add.text(sizeX, 14, 'UKURAN', {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '9px',
+          fontWeight: 'bold',
+          fill: '#94a3b8'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(522)
+      );
+      this.sizeValText = this.track(
+        this.scene.add.text(sizeX, 36, '100%', {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '12px',
+          fontWeight: 'bold',
+          fill: '#38bdf8'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(522)
+      );
+      this.makeToolBtn(sizeX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustSelectedScale(-0.1));
+      this.makeToolBtn(sizeX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustSelectedScale(0.1));
   
       // Kontrol Transparansi
       const opX = Math.max(395, width * 0.54);
-      const opTitle = this.scene.add.text(opX, 14, 'TRANSPARANSI', {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '9px',
-        fontWeight: 'bold',
-        fill: '#94a3b8'
-      }).setOrigin(0.5);
-      this.opValText = this.scene.add.text(opX, 36, `${Math.round(this.opacity * 100)}%`, {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '12px',
-        fontWeight: 'bold',
-        fill: '#38bdf8'
-      }).setOrigin(0.5);
-      const opMinus = this.makeToolBtn(opX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustOpacity(-0.1));
-      const opPlus = this.makeToolBtn(opX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustOpacity(0.1));
-      this.root.add([opTitle, this.opValText, opMinus, opPlus]);
+      this.track(
+        this.scene.add.text(opX, 14, 'TRANSPARANSI', {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '9px',
+          fontWeight: 'bold',
+          fill: '#94a3b8'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(522)
+      );
+      this.opValText = this.track(
+        this.scene.add.text(opX, 36, `${Math.round(this.opacity * 100)}%`, {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '12px',
+          fontWeight: 'bold',
+          fill: '#38bdf8'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(522)
+      );
+      this.makeToolBtn(opX - 42, 36, 26, 24, '-', 0x334155, () => this.adjustOpacity(-0.1));
+      this.makeToolBtn(opX + 42, 36, 26, 24, '+', 0x334155, () => this.adjustOpacity(0.1));
   
       // Tombol Aksi (RESET, BATAL, SIMPAN)
-      const btnSave = this.makeToolBtn(width - 48, 28, 76, 30, 'SIMPAN', 0x16a34a, () => this.saveAndClose());
-      const btnCancel = this.makeToolBtn(width - 130, 28, 72, 30, 'BATAL', 0x475569, () => this.close());
-      const btnReset = this.makeToolBtn(width - 210, 28, 72, 30, 'RESET', 0xb45309, () => this.resetAll());
-      this.root.add([btnReset, btnCancel, btnSave]);
+      this.makeToolBtn(width - 48, 28, 76, 30, 'SIMPAN', 0x16a34a, () => this.saveAndClose());
+      this.makeToolBtn(width - 130, 28, 72, 30, 'BATAL', 0x475569, () => this.close());
+      this.makeToolBtn(width - 210, 28, 72, 30, 'RESET', 0xb45309, () => this.resetAll());
   
-      // Buat semua tombol yang bisa diseret
+      // Buat semua tombol yang bisa diseret langsung di scene (bebas bug nested Container)
       for (const id of Object.keys(this.defs)) {
         const def = this.defs[id];
         const pos = this.draft[id];
   
-        const holder = this.scene.add.container(pos.x, pos.y);
-        const ring = this.scene.add.graphics();
-        const img = this.scene.add.image(0, 0, def.texture).setDisplaySize(def.size, def.size);
-        const badge = this.scene.add.text(0, def.size / 2 + 10, def.label, {
-          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-          fontSize: '9px',
-          fontWeight: 'bold',
-          fill: '#ffffff',
-          backgroundColor: '#0f172a',
-          padding: { left: 3, right: 3, top: 1, bottom: 1 }
-        }).setOrigin(0.5);
+        const ring = this.track(this.scene.add.graphics().setScrollFactor(0).setDepth(509));
+        const img = this.track(
+          this.scene.add.image(pos.x, pos.y, def.texture)
+            .setDisplaySize(def.size, def.size)
+            .setScrollFactor(0)
+            .setDepth(510)
+        );
+        const badge = this.track(
+          this.scene.add.text(pos.x, pos.y + def.size / 2 + 10, def.label, {
+            fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+            fontSize: '9px',
+            fontWeight: 'bold',
+            fill: '#ffffff',
+            backgroundColor: '#0f172a',
+            padding: { left: 3, right: 3, top: 1, bottom: 1 }
+          }).setOrigin(0.5).setScrollFactor(0).setDepth(511)
+        );
   
-        holder.add([ring, img, badge]);
-        const hitSize = Math.max(54, def.size + 14);
-        holder.setSize(hitSize, hitSize);
-        holder.setInteractive({ useHandCursor: true, draggable: true });
-        this.scene.input.setDraggable(holder);
+        const hitSize = Math.max(56, def.size + 16);
+        const zone = this.track(
+          this.scene.add.zone(pos.x, pos.y, hitSize, hitSize)
+            .setScrollFactor(0)
+            .setDepth(515)
+            .setInteractive({ useHandCursor: true, draggable: true })
+        );
+        this.scene.input.setDraggable(zone);
   
-        holder.on('pointerdown', () => {
+        zone.on('pointerdown', () => {
           this.selectButton(id);
         });
   
-        holder.on('drag', (pointer, dragX, dragY) => {
+        zone.on('drag', (pointer, dragX, dragY) => {
           const clampedX = Math.round(Phaser.Math.Clamp(dragX, 28, width - 28));
           const clampedY = Math.round(Phaser.Math.Clamp(dragY, 72, height - 28));
-          holder.setPosition(clampedX, clampedY);
           this.draft[id].x = clampedX;
           this.draft[id].y = clampedY;
+          this.refreshItem(id);
         });
   
-        this.items[id] = { holder, ring, img, badge, def };
-        this.root.add(holder);
+        this.items[id] = { ring, img, badge, zone, def };
       }
   
       this.refreshVisuals();
     }
   
     makeToolBtn(x, y, w, h, label, color, onClick) {
-      const c = this.scene.add.container(x, y);
-      const bg = this.scene.add.graphics();
+      const bg = this.track(this.scene.add.graphics().setScrollFactor(0).setDepth(522));
       bg.fillStyle(color, 1);
-      bg.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+      bg.fillRoundedRect(x - w / 2, y - h / 2, w, h, 6);
       bg.lineStyle(1.5, 0x94a3b8, 0.8);
-      bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
-      const txt = this.scene.add.text(0, 0, label, {
-        fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
-        fontSize: '11px',
-        fontWeight: 'bold',
-        fill: '#ffffff'
-      }).setOrigin(0.5);
-      c.add([bg, txt]);
-      c.setSize(w, h);
-      c.setInteractive({ useHandCursor: true });
-      c.on('pointerover', () => c.setScale(1.06));
-      c.on('pointerout', () => c.setScale(1.0));
-      c.on('pointerdown', () => {
+      bg.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 6);
+  
+      this.track(
+        this.scene.add.text(x, y, label, {
+          fontFamily: "'Poppins', 'Roboto', Arial, sans-serif",
+          fontSize: '11px',
+          fontWeight: 'bold',
+          fill: '#ffffff'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(523)
+      );
+  
+      const hit = this.track(
+        this.scene.add.zone(x, y, w + 4, h + 4)
+          .setScrollFactor(0)
+          .setDepth(525)
+          .setInteractive({ useHandCursor: true })
+      );
+  
+      hit.on('pointerdown', () => {
         AudioSystem.playClick();
         onClick();
       });
-      return c;
+  
+      return hit;
     }
   
     selectButton(id) {
@@ -18157,6 +18248,29 @@
       this.refreshVisuals();
     }
   
+    refreshItem(id) {
+      const item = this.items[id];
+      const d = this.draft[id];
+      if (!item || !d) return;
+      const { ring, img, badge, zone, def } = item;
+      const isSelected = id === this.selectedId;
+      const displaySize = def.size * d.scale;
+  
+      img.setPosition(d.x, d.y);
+      img.setDisplaySize(displaySize, displaySize);
+      img.setAlpha(this.opacity);
+  
+      badge.setPosition(d.x, d.y + displaySize / 2 + 10);
+  
+      const hitSize = Math.max(54, Math.round(displaySize + 16));
+      zone.setPosition(d.x, d.y);
+      zone.setSize(hitSize, hitSize);
+  
+      ring.clear();
+      ring.lineStyle(isSelected ? 3 : 1.5, isSelected ? 0xfacc15 : 0x38bdf8, isSelected ? 1 : 0.45);
+      ring.strokeCircle(d.x, d.y, displaySize / 2 + 5);
+    }
+  
     refreshVisuals() {
       const selDef = this.defs[this.selectedId];
       const selDraft = this.draft[this.selectedId];
@@ -18167,17 +18281,7 @@
       this.opValText.setText(`${Math.round(this.opacity * 100)}%`);
   
       for (const id of Object.keys(this.items)) {
-        const { holder, ring, img, def } = this.items[id];
-        const d = this.draft[id];
-        const isSelected = id === this.selectedId;
-  
-        holder.setPosition(d.x, d.y);
-        holder.setScale(d.scale);
-        img.setAlpha(this.opacity);
-  
-        ring.clear();
-        ring.lineStyle(isSelected ? 3 : 1.5, isSelected ? 0xfacc15 : 0x38bdf8, isSelected ? 1 : 0.45);
-        ring.strokeCircle(0, 0, def.size / 2 + 5);
+        this.refreshItem(id);
       }
     }
   
@@ -18197,10 +18301,12 @@
     }
   
     destroy() {
-      if (this.root) {
-        this.root.destroy(true);
-        this.root = null;
+      for (const obj of this.uiObjects) {
+        if (obj && typeof obj.destroy === 'function') {
+          obj.destroy();
+        }
       }
+      this.uiObjects = [];
       if (typeof this.onClosed === 'function') {
         this.onClosed();
       }
@@ -19388,8 +19494,8 @@
         AudioSystem.init();
       });
   
-      // Pindah ke PreloadScene (Loading Screen Interaktif)
-      this.scene.start('PreloadScene');
+      // Langsung masuk ke MenuScene tanpa layar loading tambahan (semua aset sudah siap)
+      this.scene.start('MenuScene');
     }
   
     createPlayerAnimations() {
@@ -23154,19 +23260,21 @@
       if (!window.game) {
         window.game = new PhaserLib.Game(config);
   
-        // Auto-refresh scale saat window di-resize atau orientasi HP berganti
-        window.addEventListener('resize', () => {
+        // Auto-refresh scale saat window/viewport di-resize atau orientasi HP berganti
+        const refreshScale = () => {
           if (window.game && window.game.scale) {
             window.game.scale.refresh();
           }
-        });
+        };
+  
+        window.addEventListener('resize', refreshScale);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', refreshScale);
+        }
   
         window.addEventListener('orientationchange', () => {
-          setTimeout(() => {
-            if (window.game && window.game.scale) {
-              window.game.scale.refresh();
-            }
-          }, 200);
+          setTimeout(refreshScale, 200);
+          setTimeout(refreshScale, 500);
         });
       }
     } else {
