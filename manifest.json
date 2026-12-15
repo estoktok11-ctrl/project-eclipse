@@ -1,0 +1,25 @@
+{
+  "name": "ECLIPSE - Petualangan Aksi 2D",
+  "short_name": "ECLIPSE",
+  "description": "Game Petualangan Aksi 2D Anime Fantasy - 5 Level, 4 Karakter, Skill Sihir & Pertarungan Bos (100% Offline Ready)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#030712",
+  "theme_color": "#030712",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

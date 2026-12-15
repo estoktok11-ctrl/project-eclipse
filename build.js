@@ -131,12 +131,26 @@ if (!fs.existsSync(distDir)) {
 }
 fs.writeFileSync(path.join(distDir, 'bundle.js'), finalOutput, 'utf-8');
 
-// Copy index.html dan style.css ke dist
-if (fs.existsSync(path.join(__dirname, 'index.html'))) {
-  fs.copyFileSync(path.join(__dirname, 'index.html'), path.join(distDir, 'index.html'));
+// Copy index.html, style.css, manifest.json, sw.js, lib/, dan icons/ ke dist
+for (const fname of ['index.html', 'style.css', 'manifest.json', 'sw.js']) {
+  const srcPath = path.join(__dirname, fname);
+  if (fs.existsSync(srcPath)) {
+    fs.copyFileSync(srcPath, path.join(distDir, fname));
+  }
 }
-if (fs.existsSync(path.join(__dirname, 'style.css'))) {
-  fs.copyFileSync(path.join(__dirname, 'style.css'), path.join(distDir, 'style.css'));
+
+for (const folder of ['lib', 'icons']) {
+  const srcFolder = path.join(__dirname, folder);
+  if (fs.existsSync(srcFolder)) {
+    const destFolder = path.join(distDir, folder);
+    fs.mkdirSync(destFolder, { recursive: true });
+    for (const file of fs.readdirSync(srcFolder)) {
+      const s = path.join(srcFolder, file);
+      if (fs.statSync(s).isFile()) {
+        fs.copyFileSync(s, path.join(destFolder, file));
+      }
+    }
+  }
 }
 
 console.log('==========================================');
