@@ -1,0 +1,28 @@
+{
+  "name": "project-eclipse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PROJECT ECLIPSE - Original 2D Anime Action Platformer Game (TKJ Final Vocational Project)",
+  "type": "module",
+  "scripts": {
+    "dev": "node build.js",
+    "build": "node build.js",
+    "preview": "node build.js"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "vite": "^5.2.0"
+  },
+  "keywords": [
+    "game",
+    "phaser3",
+    "platformer",
+    "action",
+    "anime",
+    "tkj"
+  ],
+  "author": "Rizky Pratama",
+  "license": "MIT"
+}

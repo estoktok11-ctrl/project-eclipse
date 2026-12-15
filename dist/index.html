@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#030712">
+  <title>PROJECT ECLIPSE - Game Petualangan Aksi 2D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  
+  <!-- Phaser 3 CDN Engine dengan Multi-CDN Fallback -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script>
+    if (typeof Phaser === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof Phaser === 'undefined') {
+      document.write('<script src="https://unpkg.com/phaser@3.80.1/dist/phaser.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <div id="app-wrapper">
+    <!-- Kontainer Game Phaser -->
+    <div id="game-container"></div>
+
+    <!-- Petunjuk Orientasi Layar HP (Posisi Mendatar Disarankan) -->
+    <div id="orientation-overlay">
+      <div class="icon" style="font-size:18px; font-weight:bold; color:#38bdf8; margin-bottom:12px;">[ MODE LANSKAP ]</div>
+      <h2>Putar Perangkat Anda</h2>
+      <p>Untuk pengalaman bermain terbaik, silakan ubah posisi layar ponsel Anda ke mode Mendatar (Lanskap).</p>
+    </div>
+
+    <!-- Peringatan Koneksi Internet jika CDN Terhalang -->
+    <div id="offline-notice" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); color:#ffffff; text-align:center; background:#0f172a; padding:28px; border-radius:14px; border:2px solid #ef4444; z-index:999999; box-shadow:0 0 30px rgba(0,0,0,0.8); font-family:'Poppins', 'Roboto', Arial, sans-serif; max-width:420px; width:90%;">
+      <div style="font-size:18px; font-weight:bold; color:#ef4444; margin-bottom:10px;">[ PERINGATAN SISTEM ]</div>
+      <h3 style="color:#ef4444; font-size:18px; margin-bottom:8px;">Pemuatan Mesin Game</h3>
+      <p style="color:#94a3b8; font-size:13px; line-height:1.6;">Komputer membutuhkan akses internet untuk memuat pustaka mesin game Phaser 3 saat pertama kali dibuka, atau jalankan melalui file <b>start-dev-server.bat</b>.</p>
+    </div>
+  </div>
+
+  <script>
+    setTimeout(function() {
+      if (typeof Phaser === 'undefined') {
+        var notice = document.getElementById('offline-notice');
+        if (notice) notice.style.display = 'block';
+      }
+    }, 4500);
+  </script>
+
+  <!-- Universal Game Script: Berjalan langsung via klik ganda file:// tanpa error CORS browser -->
+  <script src="./bundle.js"></script>
+</body>
+</html>
